@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.md text
+*.py text
+*.glsl text
+*.html text
+*.js text
+*.cjs text
+*.json -text
+*.jpg binary
+*.png binary
+*.hdr binary
+*.ttf binary
+*.npz binary
+*.npy binary
+# The font licences and the small parcel list are integrity-checked inputs.
+fonts/*-OFL.txt -text
+terrace_ids.txt -text
