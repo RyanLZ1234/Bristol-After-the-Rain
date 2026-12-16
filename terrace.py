@@ -64,6 +64,15 @@ def sash(x,b,w,h,r,c=WHITE,style=0,glass=None,front=True,rows=3,lower_lights=2):
     # b = rough sill height, glazing is behind the dressing plane by 11 cm.
     t=b+h; mid=b+h*(.60 if lower_lights==3 else .49); z=(b+t)/2
     g=glass or r.choice(GLAZES)
+    if front and style==0:
+        import park_sash
+        if park_sash.fit(x,b,w,h,c,g,rows,lower_lights):
+            # Advance the plot seed exactly as before. Preserve all unrelated
+            # roof furniture, shop displays and secondary entrances.
+            if r.random()<.17:
+                r.uniform(.1,.47)
+                r.choice((IVORY,SILL,SOOT,VENETIAN))
+            return
     panel(x,-.019,z,w+.018,h+.017,INK)
     panel(x,-.029,z,w-.085,h-.065,g)
     if front:
@@ -629,6 +638,11 @@ def build(only=None):
     for i,(street,num,name,trade,hero,p) in TERRACE.items():
         if i==263601063:continue  # upper volume authored with no.9
         if only and i not in only:continue
+        if i==292008213:
+            import unity_front
+            unity_front.build()
+            continue
+        if i==435067904:continue  # the two halves of Arclight House share a pediment
         r=Random(i+13371)
         shell=H.get(i)
         (x,y),(u,v)=p[:2]
@@ -715,10 +729,13 @@ def build(only=None):
                 if i in (190054085,511355833,190054088,296347556,190054090,190054091,190054092,190054093):nb=3;nf=2;c=WHITE
                 if w<2.:nb=1;style=0
                 with frame(x,y,z,a):
-                    upper(w,b,h,nf,nb,r,m,style,c,heavy,mod)
+                    if i==277783074:
+                        import park_vintage
+                        park_vintage.make(w,h)
+                    else:upper(w,b,h,nf,nb,r,m,style,c,heavy,mod)
                     if i==291696832:colonnade(w,b,r)
                     else:
-                        shop(w,b,r,name,trade,num,i)
+                        if i!=277783074:shop(w,b,r,name,trade,num,i)
                         if i==292008217:
                             for j in range(1,4):
                                 xx=w*j/4

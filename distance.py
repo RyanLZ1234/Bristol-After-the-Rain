@@ -10,6 +10,9 @@ def build():
  X=x*16-3496;Y=2996-y*16
  # Fade down below the high resolution patch and conceal mismatched boundary samples
  inside=np.minimum.reduce([X+886,410-X,Y+499,528-Y])
+ # Curve the rear limit around the new precinct. Leave the valley to
+ # either side of the extension intact and drop the 16 m surface beneath it.
+ inside=np.maximum(inside,np.minimum.reduce([X+754,224-X,Y-471,644-Y]))
  Z=t-np.clip((inside+26.)*.145,0,12)-.62
  Z[inside>28]=-22.
  mats=[mat('Valley  |  '+str(i),co,'matte') for i,co in enumerate(['686B54','676450','686455','514F43','66705A','6A645D','6E6C63'])]
@@ -35,6 +38,7 @@ def build():
     yaw=R.choice([-.32,.24,.66,-.18,1.01])
     if h>26:w*=1.18;l*=1.23
     co=R.choice(m);ro=R.choice(roofs)
+    if -757<cx<229 and 507<cy<648:continue
     with frame(cx,cy,b,yaw):
      a=w/2;c=l/2
      pts=[(-a,-c),(a,-c),(a,c),(-a,c)]

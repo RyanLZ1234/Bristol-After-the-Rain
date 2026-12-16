@@ -7,7 +7,7 @@ the lanes. A left-hand bay moves the traffic line east on College Green.
 from math import hypot,ceil
 from road_skin import (Inlay,edge,line,scale,plus,profile,world,local,
                        sd,smooth,at,COURSE,FILM,STUD,asphalt)
-from road_type import along,towards
+from road_type import along,towards,across
 
 class Finish:
     def __init__(self):
@@ -19,6 +19,7 @@ class Finish:
         self.bus=mat('Thermoplastic  /  stop cage','F0CE64','marking.ochre')
         self.biscuit=mat('HFS  /  buff aggregate','94806A','asphalt.buff')
         self.oxide=mat('Stop pad  /  red aggregate','984B3B','asphalt.red')
+        self.brick=mat('Stop pad  /  exposed aggregate on the viaduct','7F483F','asphalt.bus')
         self.pale=mat('Pedestrian crossing  /  inset square','CDC9B9','marking.new')
 
 def yellow(layer,a,b,side,material,width=.062,start=False,end=False,kerb=None):
@@ -35,9 +36,9 @@ def yellow(layer,a,b,side,material,width=.062,start=False,end=False,kerb=None):
 def return_lines(layer,coords,material,width=.062):
     # Control points are on the kerb centre. The first point is on the
     # low-station branch running away from the junction, or vice versa.
+    from street_curve import returned
     for k in [.185,.185+width*2.]:
-        axis=[(s+u*k,d+v*k) for s,d,u,v in coords]
-        layer.stroke(axis,width,material)
+        layer.stroke(returned(coords,k),width,material,transform=at)
 def giveway(layer,a,b,d,material,centre=None,sign=1):
     for step in (0,.278):
         t=d+sign*step
@@ -82,7 +83,7 @@ def zag(layer,start,end,centre,count,white,phase=1,amp=.207,cap=False,cap_end=Tr
         layer.stroke([(u,d-.292),(u,d+.292)],.106,white,transform=smooth)
 
 def crossing(layer,m,s,axis=0,span=4.,n=(8,8),approach=1.93,centres=None,
-             limit=None,stop=True):
+             limit=None,stop=True,mouth=None):
     """Signal-controlled crossing. Stop lines on approach halves only.
     A terminal bar on the departure-side zig-zag, two transverse rows of
     individual flush studs. No broad zebra stripes at a signal crossing.
@@ -108,7 +109,11 @@ def crossing(layer,m,s,axis=0,span=4.,n=(8,8),approach=1.93,centres=None,
                 f=lambda a:limit(a,off)-off*.527
                 v=t if off==j else row+j*.5
                 pieces=num if off==j else num+1
-                zag(layer,v,t+j*num*1.995,f,pieces,paint,off,.213,off!=j)
+                end=t+j*num*1.995
+                if mouth and (j,off) in mouth:
+                    end,pieces=mouth[j,off]
+                    zag(layer,v,end,f,pieces,paint,off,.213,off!=j,False)
+                else:zag(layer,v,end,f,pieces,paint,off,.213,off!=j)
 
 def busbox(layer,m,a,b,side,inner,centres,back=None,text_offset=None,transform=smooth):
     # One cage, several stopping positions. Faded dashed lip and heavier clearway.
@@ -142,7 +147,7 @@ def green(m):
     rank(lane,m,-83.565,-51.991,-1,TAXI,[-73.539,-63.174,-54.836])
     yellow(lane,-84.33,-48.69,1,m.ochre,.061,end=True)
     pins(lane,-48.56,-27.97,2.296,4.423,m.white,.065,.586,1.437)
-    yellow(lane,-27.84,-3.861,1,m.ochre,.062,start=True)
+    yellow(lane,-27.84,-3.841,1,m.ochre,.062,start=True)
     lane.commit()
     pad=Inlay('Inlay • P1  /  College Green')
     curb=profile((-52,-4.364),(-48,-4.339),(-42,-4.267),(-38,-4.14),
@@ -160,24 +165,98 @@ def green(m):
         centre.strip(a,b,CENTRE,.105,m.white,transform=smooth)
     centre.commit()
 
+def turn_left(layer,paint):
+    # Viewed from Unity Street. The exit lane bends to the driver's left
+    # before the stop line. The turn and shaft share a mitred seam.
+    def xy(x,d):return (-.501+.083*(d-7.7)+x,d)
+    bend=[(.125,12.936),(.125,9.221),(.108,8.946),(.039,8.731),(-.091,8.551),
+          (-.224,8.396),(-.389,8.301),(-.553,8.301)]
+    layer.stroke([xy(x,y) for x,y in bend],.275,paint)
+    # Two separate swept tips so the point has a concave rear notch.
+    tip=xy(-1.201,8.301)
+    p=xy(-.554+.083*.141,8.160)
+    q=xy(-.554-.083*.141,8.442)
+    for a,b in [(xy(-.257,7.644),p),(p,q),(q,xy(-.357,8.958))]:
+        layer.patch([tip,a,b],paint,weights=[-1.,1.,1.])
+
 def unity(m):
-    lane=Inlay('Inlay • Unity Street  /  give way and returns')
+    lane=Inlay('Inlay • Unity Street  /  stop bar and left turn')
     return_lines(lane,[(-3.84,4.6,0,-1),(-3.309,4.696,.349,-.937),(-2.852,4.976,.667,-.745),
-            (-2.526,5.399,.884,-.464),(-2.373,5.909,.997,-.106),(-1.913,10.22,.997,-.106)],m.ochre)
+            (-2.526,5.399,.884,-.464),(-2.373,5.909,.997,-.106),(-1.913,10.22,.997,-.106),
+            (-1.749,11.96,1,0),(-1.618,15.078,1,0),(-1.59,19.142,1,0)],m.ochre)
     return_lines(lane,[(5.27,4.466,0,-1),(4.667,4.599,-.416,-.91),(4.172,4.969,-.763,-.646),
-            (3.872,5.51,-.957,-.289),(3.821,6.124,-.994,.123),(4.34,10.22,-.994,.123)],m.ochre)
-    giveway(lane,-2.332,.663,4.473,m.white,-.598)
-    lane.stroke([(.737,4.668),(.857,5.913),(1.043,7.61)],.095,m.white)
+            (3.872,5.51,-.957,-.289),(3.821,6.124,-.994,.123),(4.34,10.22,-.994,.123),
+            (4.515,11.96,-1,0),(4.711,15.21,-1,0),(4.81,20.1,-1,0)],m.ochre)
+    # 3 Unity St, September 2025. Octagonal sign, solid bar, no-right-turn
+    # roundel and a direction arrow. The STOP *word* is on St George's Road.
+    lane.stroke([(-2.472,4.417),(.739,4.417)],.294,m.renewed)
+    lane.dashes(.876,3.756,4.385,.126,.528,.385,m.white)
+    turn_left(lane,m.renewed)
+    lane.stroke([(.734,4.647),(.857,5.913),(1.043,7.61)],.095,m.white)
     lane.stroke([(1.207,9.012),(1.467,11.14)],.095,m.white)
+    lane.stroke([(1.578,13.078),(1.643,16.308)],.095,m.white)
+    lane.stroke([(1.651,18.376),(1.645,20.885)],.095,m.white)
     lane.commit()
+    import unity_lane
+    unity_lane.paint(m)
     cross=Inlay('Inlay • Frogmore  /  studs and controlled area')
     # The channel at the small side-road mouth continues the through kerb.
     def limit(t,j):return min(4.601,edge(t,1))-.21*max(0,min(1.,1.-abs(t+3.25)/3.)) if j>0 else edge(t,-1)
     cc=profile((-4,.045),(4,-.061),(16.58,-.134),(23,-.104),(32.9,-.059))
-    crossing(cross,m,16.58,cc,span=4.137,n=(8,6),approach=1.91,limit=limit)
+    # The two buff stopping pads cover approach halves. The strip
+    # between the stud rows is unpainted, as in the original long view.
+    cross.course(-3.684,14.435,lambda a:edge(a,-1)+.085,cc,m.biscuit)
+    cross.course(18.742,40.284,cc,lambda a:edge(a,1)-.085,m.biscuit)
+    crossing(cross,m,16.58,cc,span=4.137,n=(8,9),approach=1.91,limit=limit,
+             mouth={(-1,1):(4.325,5),(1,-1):(32.633,7)})
     cross.commit()
 
 def plan():
     m=Finish()
     green(m)
     unity(m)
+    bridge_north(m)
+
+def bridge_north(m):
+    # The southbound cage and the all-day rank share a constrained carriageway.
+    # The bus must clear its last transverse pin before the zigzags at the bridge.
+    cage=Inlay('Inlay • P2  /  head of viaduct')
+    # The September 2025 views from Park House and no. 11 show a red pad,
+    # one stencil and weathered buff surfacing continuing beside the bay.
+    inner=profile((40.30,1.51),(46.60,1.562),(54.24,1.638),(64.56,1.764))
+    curb=lambda s:edge(s,1)-.229
+    cage.course(40.308,64.616,inner,plus(curb,.134),m.brick)
+    cage.course(40.308,58.142,-.071,plus(inner,-.009),m.biscuit)
+    busbox(cage,m,40.34,64.58,1,inner,[45.316],curb,transform=sd)
+    cage.commit()
+    ranks=Inlay('Inlay • Park Street  /  two taxi ranks')
+    def taxi(a,b,side,places,width):
+        kerb=lambda t:edge(t,side)
+        ranks.strip(a,b,plus(kerb,-side*.211),.098 if side<0 else .072,m.ochre)
+        rank(ranks,m,a,b,side,plus(kerb,-side*width),places)
+    # Short white bay by the parapet. The first yellow pin is opposite
+    # the black service door, not halfway across the ironwork.
+    pins(ranks,32.996,40.263,lambda t:edge(t,-1)+2.079,lambda t:edge(t,-1)+.167,
+         m.white,.052,.592,.884)
+    taxi(40.374,57.961,-1,[45.49,53.866],2.037)
+    taxi(67.084,84.394,1,[71.312,80.618],2.215)
+    ranks.commit()
+    junction=Inlay("Inlay • St George’s Road  /  returns")
+    yellow(junction,58.105,62.45,-1,m.ochre,start=True)
+    # Keep the tangent cap clear of the steep recess on the opposite side.
+    return_lines(junction,[(64.74,4.781,0,-1),(65.135,4.887,.417,-.909),
+              (65.586,5.143,.681,-.732),(66.145,5.714,.728,-.676),
+              (66.517,6.078,.526,-.85),(66.833,6.191,.21,-.977)],m.ochre)
+    yellow(junction,71.4,84.52,-1,m.ochre)
+    return_lines(junction,[(62.451,-4.33,0,1),(63.004,-4.436,.38,.925),(63.482,-4.748,.705,.709),
+                    (63.806,-5.219,.923,.385),(63.927,-5.778,1,.016),(64.122,-17.8,1,.016)],m.ochre)
+    return_lines(junction,[(71.399,-4.298,0,1),(70.832,-4.413,-.385,.923),(70.351,-4.737,-.704,.71),
+                    (70.034,-5.222,-.925,.38),(69.928,-5.792,-1,-.016),(70.12,-17.8,-1,-.016)],m.ochre)
+    junction.stroke([(67.016,-4.415),(69.942,-4.398)],.296,m.renewed)
+    across(junction,'STOP',lambda d:68.477-.016*(d+5),-10.816,1,2.014,1.637,m.white)
+    junction.stroke([(67.064,-4.579),(67.126,-7.441)],.108,m.renewed)
+    junction.commit()
+    centre=Inlay('Inlay • Park Street  /  viaduct to St George’s')
+    axis=profile((33.,-.056),(42.,-.062),(54.,-.021),(69.,.018),(83.9,.053))
+    centre.dashes(39.011,84.45,axis,.105,3.89,1.941,m.white,transform=smooth)
+    centre.commit()

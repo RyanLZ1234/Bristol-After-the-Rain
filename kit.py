@@ -61,6 +61,11 @@ def commit(key):
  data.update()
  import grades
  grades.add(data,v)
+ if key[1].startswith('97655812 · Old City Museum / '):
+  # Round only the limestone mouldings of this one site. Preserve arrises.
+  if key[1].split('/ ')[1][:2] in ('05','06','08','14'):
+   data.polygons.foreach_set('use_smooth',np.ones(len(f),dtype=np.bool_))
+   data.set_sharp_from_angle(angle=radians(34))
  if key[0] in ('Transport  |  Bristol','Street | Walkers'):
   # Keep sharp corners on door returns and mirrors. Smooth adjacent points
   # of a continuous press forming, tyre sweep, face or cloth panel only.
@@ -132,16 +137,18 @@ def prism(pts,z0,z1,m):
  if tuple(pts[0])==tuple(pts[-1]):pts=pts[:-1]
  if sum(p[0]*q[1]-q[0]*p[1] for p,q in zip(pts,pts[1:]+pts[:1]))<0:pts.reverse()
  mesh([(x,y,z) for z in (z0,z1) for x,y in pts],_tube(len(pts))[1],m)
-def label(text,x,y,z,size,m,yaw=0,max_width=None,font=None):
+def label(text,x,y,z,size,m,yaw=0,max_width=None,font=None,outline=0.):
  if not text:return
  rot=Euler((pi/2,0,yaw),'XYZ').to_matrix().to_4x4();rot.translation=(x,y,z)
- _text.append((_current,str(text),_stack[-1]@rot,size,m,max_width,font))
+ _text.append((_current,str(text),_stack[-1]@rot,size,m,max_width,font,outline))
 def shoplight(x,y,z,w,energy,colour=(1,.764,.49),depth=.32):
  # Rectangular emitters recessed into the shop ceilings, directed down.
  # No light links, so spill, reflections and shadowing work from all angles.
  name='Display   /   '+_current[1]
  data=bpy.data.lights.new(name,'AREA');data.shape='RECTANGLE'
- data.color=colour;data.energy=energy;data.size=w;data.size_y=depth
+ # Photometric balance against the outdoor exposure. The shop lights
+ # should brighten a display without washing out reflected daylight.
+ data.color=colour;data.energy=energy*.112;data.size=w;data.size_y=depth
  data.use_custom_distance=True;data.cutoff_distance=6.75
  ob=bpy.data.objects.new(name,data)
  coll('00B  /  Window lighting').objects.link(ob)
@@ -155,11 +162,12 @@ def signs():
    f=bpy.data.fonts.load(path);f.pack();_fonts[typ]=f
  random.seed(87)
  objs=[]
- for key,s,T,size,m,width,font in _text:
+ for key,s,T,size,m,width,font,outline in _text:
   data=bpy.data.curves.new('Lettering | '+s[:32],'FONT')
   data.align_x='CENTER';data.align_y='CENTER';data.size=size;data.body=s;data.resolution_u=3
   typ=font or (random.choice(['Narrow','Roman','Sans','Carved','Sans','Light']) if size>.24 and len(s)>2 else 'Narrow')
   if typ in _fonts:data.font=_fonts[typ]
+  if outline:data.offset=outline
   data.extrude=min(.004,size*.016);data.materials.append(getmat(m))
   ob=bpy.data.objects.new('Type | '+s[:36],data);coll(key[0]).objects.link(ob);ob.matrix_world=T;objs.append((ob,width))
  bpy.context.view_layer.update()

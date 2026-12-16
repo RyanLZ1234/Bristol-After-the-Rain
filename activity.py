@@ -1,7 +1,8 @@
 """A moment after the rain. Static, independently editable street actors."""
 from kit import *
+import north_domain
 from scene import xyz
-from streetlife import prop,festoon
+from streetlife import prop
 from vehicles import vehicle,wheel_layout
 from mathutils.bvhtree import BVHTree
 def build():
@@ -22,9 +23,9 @@ def build():
   j=min(len(ps)-2,int(abs(s)));a,b=ps[j:j+2];t=atan2(b[1]-a[1],b[0]-a[0])+(pi if s<0 else 0)
   f=min(1,abs(s)-j)
   return a[0]+sin(t)*d+f*(b[0]-a[0]),a[1]-cos(t)*d+f*(b[1]-a[1]),t
- def parked(x,y,t,category,i):
+ def parked(x,y,t,category,i,base=street):
   size=2.84 if category=='bus' else 1.38
-  h=[hit(x+cos(t)*l,y+sin(t)*l,street) for l in (-size,size,0)]
+  h=[hit(x+cos(t)*l,y+sin(t)*l,base) for l in (-size,size,0)]
   if any(k==None for k in h):return
   a,b,z=h
   if abs(a-b)>size*.32:return
@@ -37,7 +38,7 @@ def build():
   for _ in range(2):
    T=Euler((roll,-atan(slope),t),'XYZ').to_matrix()
    xyzs=[T@Vector((u,v,0)) for u,v in contacts]
-   h=[hit(x+p.x,y+p.y,street) for p in xyzs]
+   h=[hit(x+p.x,y+p.y,base) for p in xyzs]
    if any(e is None for e in h):return
    rows=np.asarray([[1,p.x,p.y] for p in xyzs])
    Z,gx,gy=np.linalg.lstsq(rows,np.asarray(h),rcond=None)[0]
@@ -55,8 +56,8 @@ def build():
  moving=[(-163,1.943,'suv'),(-134,-1.915,'car'),(-116,-2.088,'bus'),(-69,1.941,'taxi'),
          (7.75,-2.046,'bus'),(92.583,1.867,'car'),(155,2.075,'bus'),(103,-1.933,'taxi'),
          (142,1.894,'car'),(163,-1.88,'car'),(208,2.018,'van'),(218,-1.944,'suv'),
-         (256,1.884,'car'),(274,-2.087,'bus'),(314,-1.86,'car'),(338,1.925,'taxi'),
-         (357,-1.882,'car'),(369,1.951,'suv')]
+         (262.744,1.901,'car'),(274,-2.087,'bus'),(314,-1.86,'car'),(338,1.925,'taxi'),
+         (351,-1.559,'car'),(346.772,1.865,'suv')]
  for i,(s,d,k) in enumerate(moving):veh(s,d,i,k)
  # Keep the order of the asset IDs and colours. Leave the drop-off outside
  # the music shop clear and keep the front of the Folk House passage open.
@@ -66,7 +67,18 @@ def build():
        305,311,322,328,335]
  left=[218,212.42,226,250.218,255.854,261.457]
  for i,(s,d) in enumerate([(abs(u),1 if u>0 else -1) for u in bays]+[(u,-1) for u in left]):
-  veh(s,(4.826+R.uniform(-.068,.053))*d,30+i,R.choice(['car','car','suv','van','car']))
+  deviation=R.uniform(-.068,.053);model=R.choice(['car','car','suv','van','car'])
+  if s<85:veh(s,(4.826+deviation)*d,30+i,model)
+  elif d>0:
+   # The eastern parking spaces stop short of the night rank and the
+   # cycle extension. Compensate for the locally shifted OSM spine.
+   from park_grade import EAST,interpolate,loc
+   lane=interpolate(EAST,s)-loc(*path(s,0)[:2])[1]-1.057
+   veh(s,lane+deviation,30+i,model)
+  elif i==len(bays)+2:
+   # The one short-stay delivery photographed by Rip Curl. No invented
+   # row of parked cars on the restricted western shoulder.
+   veh(237.18,-3.348,30+i,'van')
  for s,i,k,d in [(-46.18,22,'car',3.45),(-41.32,26,'suv',3.403),(-36.07,27,'car',3.436),(-31.29,30,'van',3.347)]:veh(s,d,i,k,True)
  idx=106
  for r in city['roads']:
@@ -79,7 +91,15 @@ def build():
     d=R.choice([-1,1]);u,v=a[0]+s*cos(t)+1.32*d*sin(t),a[1]+s*sin(t)-1.32*d*cos(t)
     idx+=1
     if idx>166:break
-    parked(u,v,t+(0 if d<0 else pi),R.choice(['car','car','van','taxi','suv']),idx)
+    kind=R.choice(['car','car','van','taxi','suv'])
+    if n not in ('Unity Street','Great George Street') and not north_domain.inside(u,v):parked(u,v,t+(0 if d<0 else pi),kind,idx)
+ import george_lease
+ george_lease.actors(parked)
+ # The forecourt on Charlotte Street South is paved at footway level.
+ import george_grade as gg
+ parked(*gg.xy(163.356,53.746),gg.theta+pi-.017,'car',3847,foot)
+ import unity_lane
+ unity_lane.actors(parked)
  import row_public
  row_public.actors(parked)
  flush()
@@ -97,18 +117,30 @@ def build():
  def p(s,d,k,theta=0,i=None,w=.7):
   x,y,t=path(s,d)
   return obj(x,y,t+(0 if d<0 else pi)+theta,k,i,w)
- # Shelters in the real positions of stops P1 and P2
- p(-21,-6.36,'shelter',w=2.5);p(-17.8,-5.32,'busstop')
- p(44.2,6.63,'shelter',w=2.5);p(40.5,5.21,'busstop')
- for s,d,k in [(8,-6.6,'bin'),(12,-6.94,'phone'),(48,-5.41,'bollard'),(53,-5.6,'direction'),(57,-5.39,'bin'),(66,-5.74,'lamp'),(74,-5.3,'bollard'),(108,6.68,'board'),(154,7.14,'parking'),(171,-6.3,'bin'),(189,6.44,'lamp'),(223,7.32,'board'),(278,-5.32,'parking'),(308,-5.43,'bike'),(332,-5.78,'zone'),(347,5.76,'zone'),(-168,6.62,'bike'),(-112,5.18,'lamp'),(6.15,-8.036,'pendant'),(-70,5.34,'bin'),(-114,-5.8,'bench'),(-69,-5.69,'bench'),(-45,-6.91,'bench')]:
+ # The register's point is a NaPTAN boarding reference. Column and glazing
+ # positions reflect each shelter footprint and side of travel.
+ import college_stops
+ for code in ('P1','P2'):
+  station,offset,pitch,count=college_stops.STOPS[code]
+  import street_assets
+  x,y,z,a=street_assets.mount(station,offset)
+  a+=pi if offset>0 else 0
+  j+=1
+  prop(x,y,z,a,'shelter',j)
+  j+=1 # Keep later furniture seeds stable after integrating the roof flags.
+  for h in range(2*count+1):
+   f=.5*pitch*(h-count)
+   occ.append((x+f*cos(a),y+f*sin(a),.941))
+ for s,d,k in [(7.663,-6.996,'bin'),(48,-5.41,'bollard'),(57,-5.39,'bin'),(74,-5.3,'bollard'),(108,6.68,'board'),(154,7.14,'parking'),(171,-6.3,'bin'),(189,6.44,'lamp'),(223,7.32,'board'),(278,-5.32,'parking'),(308,-5.43,'bike'),(332,-5.78,'zone'),(347,5.76,'zone'),(-168,6.62,'bike'),(-112,5.18,'lamp'),(6.15,-8.036,'pendant'),(-70,5.34,'bin'),(-114,-5.8,'bench'),(-69,-5.69,'bench'),(-45,-6.91,'bench')]:
   p(s,d,k,0 if k not in ('zone','board') else pi*.48)
- for s in [-174,16,370]:
+ street_assets.bridge(occ)
+ for s in [-174]:
   for side in [-1,1]:
    x,y,t=path(s-2*side,side*5.08)
    obj(x,y,t+pi/2*side,'signal',i=2*s+400+int(side==1))
    p(s+side*2,side*5.17,'crossing')
    p(s+side*3.6,side*5.21,'bollard')
- for s in [3.5,5.6,7.7,9.8,11.9,14.0]:
+ for s in [5.6,7.7,9.8,11.9]:
   p(s,5.17,'bollard')
  for x,y,k,name,ref,num,shelt in json.load(open(os.path.join(base,'sl_positions.json'),encoding='utf8')):
   park,_,ks=nearprof(x,y,city['park']);cg,_,cs=nearprof(x,y,city['college'])
@@ -125,16 +157,15 @@ def build():
    continue
   if min(park,cg)<11 and 0<s<362:
    if k=='bench' and s>340:continue
+   if k=='bollard' and 1.23<s<2.6 and d<0:continue
    if abs(d)<5.11:d=copysign(5.16,d)
    if 195<s<274 and abs(d)<6.5:d=copysign(6.64,d)
    if 66<s<339 and d>0:d=max(6.5,d)
    x,y,t=path(s,d)
   if s>377:t=-.33;d=-1 if y>176 else 1
   obj(x,y,t+(0 if d<0 else pi),k)
- # Festoon lamps slung on wire, supported across the upper terraces
- for j1,(a,b) in enumerate([(95,113),(113,133),(133,151),(151,171),(192,211),(211,230),(230,250),(250,269),(301,318),(318,337),(337,352)]):
-  sign=1 if j1%2 else -1
-  festoon(xyz(a,sign*9.12,8.56),xyz(b,-sign*9.15,8.56),j1)
+ import park_festoon
+ park_festoon.build()
  for x,y in [(-156.2,-237.1),(-189.7,-248.2),(-145.4,-230.5),(-108.4,-229.3),(-152,-216),(-151.1,-216.36),(-152.5,-213.6),(-160.3,-219),(-159,-219.44),(-161.15,-219.4),(-178,-235),(-178.5,-237.6),(-106,-243.5)]:
   obj(x,y,R.uniform(0,tau),'gull')
  for i in range(7):

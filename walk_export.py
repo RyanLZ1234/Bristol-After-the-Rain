@@ -27,7 +27,7 @@ def encode_normals(n):
     return t[:,0]+256*t[:,1]
 def segtype(name,collection,istext):
     if istext:return 7
-    if collection=='Campus  /  Walkable levels':return 3
+    if collection in ('Campus  /  Walkable levels','Frogmore  /  Walkable levels','City Hall  /  Walkable levels'):return 3
     if name.startswith('PS 40a '):return 11
     if name.startswith('WMB '):return 12
     if 'National Grid' in name:
@@ -35,7 +35,7 @@ def segtype(name,collection,istext):
         if name.startswith('Water'):return 8
         return 1
     if 'interpeak loading' in name:return 3
-    if collection.startswith('Canopy'):return 9
+    if collection.startswith(('Canopy','Great George  |  London planes','12  /  Royal Fort & planting')):return 9
     if collection.startswith(('06  /','08  /  Distant')):return 10
     if collection=='Street | Walkers':return 4
     if collection.startswith('Transport  |'):return 5
@@ -54,7 +54,20 @@ def run(path):
     palette=[];plated=[]
     for m in mats:
         family=m.get('surface_family','matte')
-        if family=='stone.rubble':family='brick'
+        if family=='shelter.glass':family='clear'
+        if family=='foot.block':family='concrete'
+        if family=='sash.pane':family='plate.glass'
+        if family in ('stone.rubble','stone.pennant','brick.harris'):family='brick'
+        if family in ('stone.portland','stone.bath','stone.coping','stone.shop','stone.renewal','stone.bed','stone.paty'):family='stone.parade'
+        if family in ('stone.rustic','stone.tread','stone.kerb'):family='stone'
+        if family.startswith('brick.'):family='brick'
+        if family in ('render.park','render.wash'):family='render'
+        if family in ('foot.channel','foot.slab'):family='paving'
+        if family=='foot.sand':family='concrete'
+        if family=='bark.plane':family='bark'
+        if family in ('gully.iron','iron.forged'):family='iron'
+        if family in ('road.seal','road.split','gully.seal'):family='rubber'
+        if family=='tile.clay':family='slate'
         if family.split('.')[0] in ('asphalt','marking'):family=family.split('.')[0]
         if family in ('stone.ashlar','stone.soiled','stone.leached'):family='stone.parade'
         if family in ('stone.split','stone.vermiculated'):family='stone.repointed'
@@ -89,6 +102,92 @@ def run(path):
             p=Vector(campus[round(where/span*(len(campus)-1))]);p.z+=1.68
             target=Vector((*geo.world(*look[:2]),look[2]))
             cameras.append([code,name,q(p),q((target-p).normalized()),lens,0.])
+    if bpy.data.collections.get('Frogmore  /  Walkable levels'):
+        import bridge_check
+        from inspection import GROUPS
+        route,span=bridge_check.run(route_only=True)
+        h['bridge']=q(route);h['bridgeExtent']=round(span,6)
+        # Keep the saved camera list intact. WebGL bookmarks are also used
+        # for switching from an inspection view to a standing eye position.
+        for code,name,group,key in [
+            (108,'Park Street  /  Pizzarova','side40','entry'),
+            (109,'Park Street  /  Ironwork','side40','east-walk'),
+            (110,'City Hall  /  Descent','under40','east-dip'),
+            (111,'Frog Lane  /  Stonework','under40','lane-foot'),
+            (112,'Under the viaduct  /  Girders','under40','gallery'),
+            (113,'Frogmore Street  /  Refuge','side40','rain'),
+            (114,"Frogmore Street  /  Sergio’s",'frog40','restaurant'),
+            (115,'Central Chambers  /  Arcades','frog40','orders'),
+            (116,'Frogmore Street  /  Half landing','frog40','turn')]:
+            _,p,target,lens,shift=next(row for row in GROUPS[group] if row[0]==key)
+            cameras.append([code,name,q(p),q((Vector(target)-Vector(p)).normalized()),lens,shift])
+    if bpy.data.collections.get('10  /  Royal Fort'):
+        h['district']=True
+        import north_walk
+        h['walks']=north_walk.tours(road[-1])
+        from inspection import GROUPS
+        from north_street import support
+        h['stills']={}
+        surveys=[
+            ('george41','court','Great George Street  /  Plane trees'),
+            ('george41','portico','St George’s Bristol  /  Concert hall'),
+            ('george41','down','Great George Street  /  Downhill'),
+            ('hill41','post','Brandon Hill  /  Postbox'),
+            ('hill41','porch','31 Great George Street'),
+            ('hill41','iron','Brandon Hill  /  Park gate'),
+            ('villas41','crown','Charlotte Street South  /  Crest'),
+            ('villas41','return','Charlotte Street South  /  Villas'),
+            ('walk41','nomad','Park Street  /  Nomad'),
+            ('street41','tea','Park Street  /  Boston Tea Party'),
+            ('street41','island','Park Street  /  Wills crossing'),
+            ('ring41','arcade','Triangle  /  Arcade'),
+            ('ring41','browns','Queens Road  /  Browns'),
+            ('ring41','south','Triangle South'),
+            ('ring41','row','Park Row  /  East'),
+            ('ring41','perry','Perry Road'),
+            ('camp41','geog','University Road  /  Geography'),
+            ('camp41','arch','Woodland Road  /  Arch'),
+            ('fort41','portal','Fry Building  /  Portal'),
+            ('fort41','lawn','Royal Fort Gardens  /  Lawn'),
+            ('fort41','pediment','Royal Fort House  /  Portico'),
+            ('camp41','tower','H. H. Wills Physics Laboratory'),
+            ('tyn41','physics','University Walk  /  Physics'),
+            ('tyn41','senate','Tyndall Avenue  /  Senate House'),
+            ('camp41','queens','University Walk  /  Engineering'),
+            ('ring41','michael','St Michael’s Hill'),
+            ('sky41','precinct','University precinct  /  Plan'),
+            ('sky41','fort','Royal Fort  /  Above the gardens'),
+            ('sky41','triangle','Triangle  /  Above the roofs'),
+            ('triangle41','knoops','Triangle South  /  East end'),
+            ('triangle41','takeaway','Triangle South  /  Taka Taka'),
+            ('triangle41','brick','Berkeley Crescent'),
+            ('triangle41','palm','Byron Place  /  Coconut Tree'),
+            ('triangle41','channel','Byron Place  /  Channel stones'),
+            ('triangle41','curve','Triangle South  /  Doolally'),
+            ('triangle41','heights','Clifton Heights  /  Tower'),
+            ('berkeley41','junction','Berkeley Place  /  Crossing'),
+            ('triangleWest','brass','Clifton Heights  /  Brass Pig'),
+            ('triangle41','suit','Triangle West  /  Tailor’s windows'),
+            ('triangle41','daisy','Triangle West  /  Daisy’s'),
+            ('triangle41','gallery','Queen’s Road  /  Gallery'),
+            ('triangle41','canopy','Queen’s Road  /  Glass canopy'),
+            ('triangle41','arch','Queen’s Road  /  U2'),
+            ('triangle41','shops','Queen’s Road  /  Shopfronts'),
+            ('triangle41','blue','Queen’s Road  /  North west'),
+            ('routes41','bus','Queen’s Road  /  Bus stop'),
+            ('sash41','vintage','Park Street  /  Vintage'),
+            ('sash41','rengen','Park Street  /  Rengen'),
+            ('sash41','boston','Park Street  /  Boston Tea Party'),
+            ('sash41','thrift','Park Street  /  Thrift'),
+            ('sash41','chain','Park Street  /  Lights'),
+            ('sash41','tea','Park Street  /  Tea rooms')]
+        for code,(group,key,name) in enumerate(surveys,117):
+            _,p,target,lens,shift=next(row for row in GROUPS[group] if row[0]==key)
+            direction=(Vector(target)-Vector(p)).normalized()
+            if group in ('camp41','fort41','tyn41','ring41'):
+                p=(*p[:2],support(*p[:2])+1.645)
+            cameras.append([code,name,q(p),q(direction),round(lens,5),shift])
+            h['stills'][str(code)]=group+'-'+key
     packets=h['chunks']
     stream=open(path/'all.geom','wb')
     counts=collections.Counter()

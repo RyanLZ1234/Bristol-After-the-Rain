@@ -77,9 +77,9 @@ def _lamp(i):
         for j in range(5):box(0,-.089,1.943-.019*j,.098-.016*(j%3),.003,.009,cream)
         box(0,-.089,1.806,.136,.003,.026,_m('C03B62','paint'))
 
-def _council_pendant():
+def _council_pendant(landmark=True):
     """Single enamel repeater and open scroll bracket at the corner garden."""
-    with frame(0,0,0,roll=.0118):
+    with frame(0,0,0,roll=.0118 if landmark else 0.):
         _lathe(0,0,[(-.141,.164),(.078,.164),(.097,.139),(.241,.134),(.274,.126),
             (1.511,.104),(1.567,.137),(1.618,.133),(1.693,.091),(2.667,.088),
             (2.673,.113),(2.729,.114),(2.756,.079),(5.783,.072),(5.828,.084),
@@ -116,6 +116,7 @@ def _council_pendant():
             beam((0,0,h),(0,-.219,h),.022,edge)
         cyl(0,-.225,6.049,.103,.31,fix,12)
         cyl(0,-.225,6.228,.111,.062,_m('717478','paint'),12)
+        if not landmark:return
         with frame(0,0,2.167,-pi/2+.157):
             for d,r,m in [(.096,.159,edge),(.114,.145,signred),(.125,.122,cream)]:
                 beam((0,-d,0),(0,-d-.018,0),r,m,36)
@@ -401,14 +402,15 @@ def _ring(x,y,z,r,wire,m,n=26,k=7):
             p=i*k+j;pn=i*k+(j+1)%k
             fs.append((p,pn,(pn+k)%(k*n),(p+k)%(k*n)))
     mesh(vs,fs,m)
-def _bike(i):
+def _bike(i,stand=True):
     # Sheffield stand plus steel commuter bike. Down tube, mudguards and stays in 3D.
-    for x in [-.39,.39]:
-        cyl(x,.13,.281,.024,.82,bare,10)
-        cyl(x,.13,.02,.069,.021,edge,10)
-    _arc(-.299,.13,.69,.091,pi*.5,pi,bare,.024,6)
-    _arc(.299,.13,.69,.091,0,pi*.5,bare,.024,6)
-    beam((-.299,.13,.781),(.299,.13,.781),.024,bare)
+    if stand:
+        for x in [-.39,.39]:
+            cyl(x,.13,.281,.024,.82,bare,10)
+            cyl(x,.13,.02,.069,.021,edge,10)
+        _arc(-.299,.13,.69,.091,pi*.5,pi,bare,.024,6)
+        _arc(.299,.13,.69,.091,0,pi*.5,bare,.024,6)
+        beam((-.299,.13,.781),(.299,.13,.781),.024,bare)
     paint=_m(['935143','30466A','56888C','43735E','BE8A43','262E36','AFA795'][i%7],'carpaint')
     for x in [-.521,.521]:
         _ring(x,0,.339,.326,.021,rubber,32,8)
@@ -436,9 +438,10 @@ def _bike(i):
     beam((-.078,-.064,.294),(-.078,-.045,.294),.094,edge,16)
     _ring(-.078,-.069,.294,.096,.009,iron,20,5)
     _chain([(-.078,-.068,.386),(-.52,-.064,.386),(-.571,-.064,.345),(-.524,-.064,.296),(-.078,-.068,.201)],.006,iron)
-    # D-lock through the triangular frame and Sheffield stand.
-    _chain([(-.09,-.06,.735),(-.108,-.051,.608),(-.097,.161,.604),(-.086,.177,.829),(-.086,.103,.868),(-.09,-.06,.735)],.014,rubber,7)
-    beam((-.09,-.06,.731),(-.086,.101,.87),.021,edge,8)
+    if stand:
+        # D-lock through the triangular frame and Sheffield stand.
+        _chain([(-.09,-.06,.735),(-.108,-.051,.608),(-.097,.161,.604),(-.086,.177,.829),(-.086,.103,.868),(-.09,-.06,.735)],.014,rubber,7)
+        beam((-.09,-.06,.731),(-.086,.101,.87),.021,edge,8)
     box(-.224,0,.881,.027,.047,.039,signred)
 
 def _chest():
@@ -751,7 +754,38 @@ def _jacket(rows,coat,cuff,lining,n,puffer,wind,side):
             _chain([v(yy,6),v(yy,8),v(yy-1,10),v(yy-1,12)],.006,shade,4)
     return zipline[:-2]
 
-def _person(i,rain,slope):
+def _resting_foot(ax,ay,h,yaw,level):
+    """Fit the sole to both gradients at a ramp. Permit small changes in
+    the pose where a neighbouring position rests more evenly."""
+    cs=cos(yaw);sn=sin(yaw);best=None
+    phi=np.arange(10)*tau/10
+    u=h*(.055+.132*np.cos(phi));v=h*.052*np.sin(phi)
+    basis=np.column_stack((u,v,np.ones_like(u)))
+    for dx,dy in ((0.,0.),(-.049,0.),(.049,0.),(-.073,.025),(.016,-.037)):
+        x=ax+dx;y=ay+dy
+        values=np.array([level(x+a*cs-b*sn,y+a*sn+b*cs) for a,b in zip(u,v)])
+        a,b,z=np.linalg.lstsq(basis,values,rcond=None)[0]
+        score=np.ptp(values-(a*u+b*v))+.045*hypot(dx,dy)+.035*hypot(a,b)
+        pitch=-atan(a)
+        roll=atan(b*cos(pitch))
+        # Include the short offset between ankle and sole centre.
+        dz=max(values+u*sin(pitch)-v*sin(roll)*cos(pitch))+.084*h+.019*h*cos(pitch)*cos(roll)-.001
+        if best is None or score<best[0]:
+            best=(score,(x,y,dz),pitch,roll)
+        if score<.0027:break
+    return best[1:]
+
+def _waiting(i,top,level):
+    """Place the same clothed figure in a sitting pose, feet on the real pavement.
+    top is the top of the seat. level() queries in the caller's local frame.
+    """
+    rr=Random(13829+i*571)
+    h=rr.uniform(.909,1.022) if rr.random()<.47 else rr.uniform(.95,1.105)
+    shift=top-.834*h
+    with frame(0,0,shift):
+        _person(i,False,0,lambda x,y:level(x,y))
+
+def _person(i,rain,slope,seat=None):
     rr=Random(13829+i*571+(34 if rain else 0))
     female=rr.random()<.47
     h=rr.uniform(.909,1.022) if female else rr.uniform(.95,1.105)
@@ -784,16 +818,32 @@ def _person(i,rain,slope):
     loose=posture.choice([.91,.99,1.09,1.146,1.18])
     leaning=posture.uniform(-.027,.07)
     stride=posture.uniform(.041,.097)
+    if seat is not None:
+        long=pack=shopping=False
+        paused=True
+        gait=.018
+        leaning=posture.uniform(.026,.147)
+        heightadj=0.
+        flex=posture.uniform(.357,.47)
+        spread=posture.uniform(.076,.139)
     for k in [-1,1]:
         d=k*side
         hip=(.005*k,.085*bulk*k,.918*h)
         knee=(gait*(.604*d+.391),.078*bulk*k,(.511+.024*d-.095*gait)*h)
         ankle=(gait*d,bulk*k*(.116 if paused else stride),.099*h+gait*d*slope+(.032 if d<0 and not paused else 0))
+        pitch=(.253 if d<0 and not paused else 0)-slope
+        roll=0.
+        if seat is not None:
+            # Bend each leg separately. A toe may rest several centimetres
+            # lower than the other foot on the bridge approaches.
+            ax=(flex+.059*d)*h
+            ay=k*(spread+.018)*bulk
+            knee=((.392-.014*d)*h,spread*k*bulk,(.908+.014*d)*h)
+            ankle,pitch,roll=_resting_foot(ax,ay,h,.145*k,seat)
         r=bulk*(.913 if female else 1)*loose
         _linepart(ankle,knee,[(-.02,.061*r),(.052,.065*r),(.085,.054*r),(.27,.059*r),(.543,.072*r),(.79,.064*r),(.846,.071*r),(.93,.063*r),(1.055,.068*r)],pants)
         _linepart(knee,hip,[(-.089,.056*r),(.04,.072*r),(.106,.069*r),(.175,.08*r),(.511,.089*r),(.817,.095*r),(1.092,.09*r)],pants)
-        pitch=(.253 if d<0 and not paused else 0)-slope
-        with frame(ankle[0],ankle[1],ankle[2]-.084*h,(.145 if paused else .073)*k,pitch):
+        with frame(ankle[0],ankle[1],ankle[2]-.084*h,(.145 if paused else .073)*k,pitch,roll):
             _loft([(.055*h,0,-.019*h,.132*h,.052*h),(.055*h,0,-.008*h,.138*h,.055*h),(.055*h,0,.012*h,.139*h,.055*h),(.062*h,0,.044*h,.13*h,.055*h),(.034*h,0,.067*h,.105*h,.052*h),(-.002,0,.116*h,.067*h,.053*h)], [sole,sole,shoes,shoes,shoes],10)
             if d<0 and not paused:
                 sphere(.179*h,0,.025*h,.02*h,.028*h,.02*h,sole,8,4)
@@ -810,6 +860,7 @@ def _person(i,rain,slope):
     def R(rows,m,n=14,noise=.04):
         _loft([(x*h,y*bulk,(z+heightadj)*h,r*bulk,s*bulk)for x,y,z,r,s in rows],m,n,noise,i)
     base=posture.uniform(.601,.731) if long else posture.uniform(.794,.876)
+    if seat is not None:base=.838
     roll=rr.uniform(-.084,.084)
     chest=.151 if female else .142
     hem=[(.009,0,base,.211,.249),(.011,0,base+.019,.215,.246),(.012,0,.769,.179,.225)] if long else [(.008,0,min(.861,base),.162,.216),(.002,0,min(.885,base+.026),.159,.215)]
@@ -867,6 +918,9 @@ def _person(i,rain,slope):
             with frame(*palm,0,-.402):
                 box(.016,0,.05,.014,.083,.146,black)
                 box(.008,0,.062,.004,.071,.107,glass)
+        elif seat is not None:
+            elbow=((.096+leaning*.4)*h,.219*bulk*k,1.111*h)
+            palm=((.331+.018*k)*h,(.124 if i%2 else .06)*bulk*k,(1.001+.027*k)*h)
         elif shopping and k==-1:
             elbow=(-.029*h,-.244*bulk,1.106*h)
             palm=(.028*h,-.286*bulk,.869*h)
@@ -946,7 +1000,7 @@ def _zone():
 
 def prop(x,y,z,yaw,kind,index):
     """Locate a single prop. -Y faces the carriageway. Walkers head along +X.
-    'signal' even = green, odd = red. 'shelter' is 4.36 x 1.56, separate flag."""
+    'signal' even = green, odd = red. P1 and P2 include roof-mounted flags."""
     _init()
     i=int(index)
     if kind in ('gull','flying'):
@@ -966,7 +1020,10 @@ def prop(x,y,z,yaw,kind,index):
         elif kind=='crossing':_signal(i,True)
         elif kind in ('shelter','busstop'):
             code=min([('P1',-156.04,-165.48),('P2',-186.1,-106.53),('U1',-474.02,169.53),('U6',-455.26,165.09)],key=lambda c: (x-c[1])**2+(y-c[2])**2)[0]
-            if kind=='shelter':_shelter(code)
+            if kind=='shelter' and code in ('P1','P2'):
+                import college_stops
+                college_stops.stand(code)
+            elif kind=='shelter':_shelter(code)
             else:_busstop(code)
         elif kind=='parking':_parking(i)
         elif kind=='bin':_bin(i)

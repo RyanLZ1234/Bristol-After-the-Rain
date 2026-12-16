@@ -659,68 +659,12 @@ def horse(s):
                 beam(q,r,.056,gold,7,.041)
         beam((-.57,0,1.011),(-.908,0,1.33),.141,gold,7,.088)
         beam((-.908,0,1.33),(-1.26,0,1.371),.088,gold,7,.017)
-def civic_end(side):
-    # symmetrical wings angled to the termination of Harris's crescent
-    with frame(side*58.48,-18.33,0,-side*radians(32.4)):
-        bulk(-6.35,6.35,.0,31.95,9.67,32.36,brick)
-        for z,e,h,m in [(17.47,.22,.44,carving),(19.18,.13,.24,chalk),(24.73,.087,.214,carving),(29.84,.21,.25,chalk),(32.16,.31,.32,chalk),(32.456,.27,.144,carving)]:
-            box(0,15.97,z,12.73+e*2,31.97+e*2,h,m)
-        with frame(0,15.985,0,pi/2):
-            roof(-15.99,15.99,-6.37,6.37,32.52,9.98,6.11,.57)
-        with frame(0,6.116,42.55):horse(side)
-        # Trompe recess behind stone arch, high double doors and pedimented balcony
-        arcfill(0,-.23,17.38,8.37,4.14,24.86,deep)
-        for j in range(3):
-            mould(0,-.267-j*.098,17.4,8.58+j*.49,4.29+j*.245,24.86,.27,.245,chalk if j!=1 else carving,17)
-        for sign in [-1,1]:
-            xx=sign*4.54
-            slab(xx,-.338,17.52,1.16,.5,7.46,chalk)
-            box(xx,-.385,24.92,1.34,.711,.427,trim)
-            box(xx,-.36,18.32,1.43,.57,1.46,carving)
-        with frame(0,-.255,0):
-            box(0,-.02,19.91,5.21,.126,4.62,oak)
-            for j in range(14):
-                box((j-6.5)*.351,-.112,19.89,.316,.032,4.48,old)
-            for s in [-1,1]:
-                box(s*.23,-.177,19.37,.04,.08,.80,gold)
-            box(0,-.137,22.314,6.57,1.16,.38,chalk)
-            for j in range(23):
-                cyl((j-11)*.252,-.637,22.94,.061,.82,carving,8,.086)
-            box(0,-.637,23.39,6.04,.18,.19,trim)
-            sash(0,22.89,2.41,3.27,1,4,5)
-            for s in [-1,1]:
-                xx=s*1.88
-                cyl(xx,-.37,24.44,.19,3.71,carving,10,.151)
-                box(xx,-.37,26.31,.57,.55,.26,chalk)
-            box(0,-.4,26.55,4.82,.58,.24,chalk)
-            panel([(-2.29,26.61),(2.29,26.61),(0,27.96)],-.41,carving)
-            stroke([(-2.45,26.55),(0,28.02),(2.45,26.55)],-.52,.38,.19,chalk)
-        box(0,-.57,29.32,.76,.214,1.14,chalk)
-        for s in [-1,1]:
-            with frame(s*6.35,15.96,0,s*pi/2):
-                if s==side:
-                    for j in range(7):
-                        x=(j-3)*3.84
-                        sash(x,20.11,1.49,2.95,j%3==0)
-                        sash(x,25.46,1.49,2.91)
-                        sash(x,30.61,1.24,1.11,0,3,2)
-                        sash(x,15.94,1.35,2.12)
-                else:
-                    with frame(-10*side,0,0):
-                        gothic(0,17.48,4.71,6.92,2,3)
-        with frame(0,31.962,0,pi):
-            for j in range(-1,2):
-                for z in [15.41,20.21,25.52]:
-                    sash(j*3.17,z,1.74,2.83)
-            for j in [-1.5,-.5,.5,1.5]:
-                cyl(j*3.17,-.26,22.26,.421,14.02,carving,12,.34)
-                box(j*3.17,-.29,29.36,1.07,.92,.31,chalk)
 def civic():
-    # city hall local z remains AOD, front looks towards negative y
-    setgroup(HALL,'Vincent Harris | north & south returns')
+    # Court, Council Chamber and rotunda retain the original local datum.
+    import harris
+    harris.palette()
+    for i in (-1,1):harris.wing(i)
     with frame(-219.47,-212.21,0,radians(69.65)):
-        for i in [-1,1]:civic_end(i)
-        setgroup(HALL,'Concave elevation | hipped roof and sashes')
         R=111.89;H=10.89;A=asin(59.1/R);N=19
         def xy(a,d=0):return (sin(a)*(R+d),H-R+(R+d)*cos(a))
         def v(a,d,z):return (*xy(a,d),z)
@@ -728,36 +672,9 @@ def civic():
         for i in range(2*N):
             a=-A+A*i/N; b=a+A/N; theta=(a+b)*.5; W=2*R*sin((b-a)*.5)
             p,q=xy(a),xy(b)
-            prism([p,q,xy(b,16.6),xy(a,16.6)],10.5,32.45,brick)
-            for d,z,D,Z in [(0,32.45,.76,32.63),(.76,32.63,1.14,35.85),(1.14,35.85,5.85,42.23),(5.85,42.23,10.82,35.36),(10.82,35.36,11.76,32.54),(11.76,32.54,16.6,32.54)]:
-                face([v(a,d,z),v(b,d,z),v(b,D,Z),v(a,D,Z)],lead)
-                for j in range(5):
-                    u=a+(b-a)*j/5
-                    beam(v(u,d,z),v(u,D,Z),.026,leadseam,4)
-            beam(v(a,5.85,42.24),v(b,5.85,42.24),.118,leadseam,7)
-            x,y=(p[0]+q[0])*.5,(p[1]+q[1])*.5
-            with frame(x,y,0,-theta):
-                for z,h,d,m in [(16.65,3.75,.25,carving),(19.58,.45,.31,chalk),(24.32,.28,.18,chalk),(29.67,.34,.20,chalk),(32.22,.31,.45,chalk),(32.49,.23,.56,trim)]:
-                    box(0,-.035,z,W+.08,d,h,m)
-                if abs(x)>13.16:
-                    sash(0,20.33,1.65,3.19,i%3==0)
-                    sash(0,25.27,1.63,3.21)
-                    sash(0,30.31,1.49,1.42,0,3,2)
-                    if i%3==1:
-                        cyl(-1.377,-.176,25.53,.055,12.22,leadseam,8)
-                        for z in [20.28,23.33,26.21,29.52]:
-                            box(-1.377,-.13,z,.166,.226,.075,iron)
-                else:sash(0,30.33,1.5,1.41,0,3,2)
-                if i%2==1 and abs(x)>4:
-                    # dormers in steep lead slope
-                    slab(0,1.64,33.94,1.56,1.74,2.23,lead)
-                    with frame(0,.765,0):
-                        sash(0,34.29,1.08,1.47,0,3,3)
-                    box(0,1.61,36.24,1.78,1.94,.14,leadseam)
-                if abs(x)>26:
-                    with frame(0,16.636,0,pi):
-                        for z in [14.33,19.43,24.96,29.82]:
-                            sash(0,z,1.68,2.11,0,3,3)
+            harris.arc_bay(i,xy,a,b)
+            setgroup(HALL,'Crescent forecourt | basin railing')
+            x=(p[0]+q[0])*.5
             # Sloped forecourt and true iron guard along the basin
             def ztop(t):return max(17.77,20.29-abs(sin(t))*R*.044)
             aa=ztop(a);bb=ztop(b)

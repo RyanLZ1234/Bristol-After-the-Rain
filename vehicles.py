@@ -360,6 +360,15 @@ def _decker(index,heading):
 
 
 def _auto(kind,index):
+    # Drivers in moving traffic. Unoccupied bays retain unlit red and
+    # silver light clusters, including their wrapped and faceted surfaces.
+    waiting=kind!='taxi' and index>=22
+    if waiting:
+        brake=_mk('Recessed tail reflectors','801B1D','carpaint')
+        light=_mk('Dipped reflectors','A5B2B7','metal')
+    else:
+        brake=_mk('Rear lamps','FB2923','glow')
+        light=_mk('Dipped beams','FFEAC3','glow')
     van=kind=='van';cab=kind=='taxi';suv=kind=='suv'
     hatch=kind=='car' and (index%5 in [0,2,4]); saloon=not (van or cab or suv or hatch)
     rng=_rng.Random(index+97)
@@ -368,6 +377,16 @@ def _auto(kind,index):
     if van:base,col=[('Porcelain','DCDAD1'),('Pewter','8C969A'),('French blue','45738B'),('Trade white','D3D3CB')][index%4 if index!=30 else 0]
     if index==26:base,col='Black pearl','1E2228'
     if index==27:base,col='Quartz','D3D3D0'
+    if index==161:base,col='Silver','ACAFB2'
+    if index==182:base,col='Signal red','B52C22'
+    if index==172:base,col='Carbon','232635'
+    if index==164:base,col='Pewter grey','777C7F'
+    if index==171:base,col='Deep blue','1C2842'
+    if index==178:base,col='Mars red','BB271F'
+    if index==170:base,col='Limestone','E0DDD3'
+    if index==284:base,col='Alloy','B7BBBE'
+    if index==285:base,col='Sea foam','92B7AD'
+    if index==286:base,col='Charcoal','181C22'
     if cab:base,col='Bristol blue','2561B4'
     body=_mk(base,col,'carpaint')
     # Parametric coachwork • longitudinal belt, break points and glazing.
@@ -502,7 +521,7 @@ def _auto(kind,index):
             box(xx,.417*s,b-.243,.503,.435,.17,seat)
             box(xx-.214,.417*s,b,.116,.448,.521,seat)
             sphere(xx-.226,.417*s,b+.284,.08,.159,.12,edge,8,5)
-        if s<0:
+        if s<0 and not waiting:
             _person(x0+.061,-.438,b+.024,index,True)
     # end caps, front intake, light nacelles and reflective plates
     for sign in [-1,1]:

@@ -75,7 +75,7 @@ def glazed(x,w,h,r,trade,door=False,pizza=False):
 
 def pizzeria(w,j,r,stone):
     # A single set of floor levels continues around the diagonal doorway.
-    n=(4,1,2)[j]
+    n=(4,1,1)[j]
     for k in range(n):
         x=(k+.5)*w/n
         for level,(sill,height) in enumerate(((4.738,2.23),(8.30,2.19),(11.785,1.891))):
@@ -84,39 +84,17 @@ def pizzeria(w,j,r,stone):
     ledge(w,4.32,[(-.31,.216,.143,t.SILL),(-.202,.25,.09,t.SOOT),(-.117,.343,.082,stone),(-.03,.461,.106,stone),(.049,.485,.046,t.LEAD),(.172,.159,.17,stone)])
     ledge(w,14.14,[(-.13,.202,.12,t.SILL),(-.018,.343,.107,t.SOOT),(.063,.397,.093,t.SILL),(.143,.419,.075,t.LEAD),(.45,.127,.584,stone),(.763,.216,.095,t.SILL),(.833,.238,.072,t.LEAD)])
     if j==0:
-        spans=[(0,.369,'PIZZAROVA'),(.369,.49,''),(.49,.742,'PIZZA'),(.742,1,'BEER')]
-    elif j==1:spans=[(0,1,'2 - 4')]
-    else:spans=[(0,.724,'PIZZAROVA'),(.724,1,'')]
-    red=t.M('B33427')
-    for a,b,word in spans:
-        x=(a+b)*w*.5
-        width=(b-a)*w-(.415 if j==1 else .515)
-        glazed(x,width,3.034,r,'restaurant',door=j==1 or not word,pizza=True)
-        if word:
-            label(word,x,-.066,3.51,.397 if j==1 else .697,t.INK if j==1 else red if len(word)<7 else t.WHITE,font='Sans' if j==1 else 'Narrow',max_width=width*.925)
-        else:
-            box(x,-.136,1.505,width,.116,3.044,t.INK)
-            for k in range(7):box(x+width*((k+.5)/7-.5),-.202,1.468,.027,.048,2.86,t.LEAD)
-        if j==1:
-            # The photographed disc hangs on the door glazing below the transom.
-            control('2-4 door disc',x,-.215,1.997)
-            beam((x,-.19,1.997),(x,-.215,1.997),.288,t.M('B71621','glow'),32)
-            for k in range(3):
-                label(('PIZ','ZAR','OVA')[k],x,-.223,2.144-k*.145,.165,t.M('FF6F49','glow'),font='Narrow')
-        for xx in [a*w]+([w] if b==1 else []):
-            breadth=.522 if xx not in (0,w) else .307
-            xx+=breadth*.5 if xx==0 else -breadth*.5 if xx==w else 0
+        import pizzarova
+        pizzarova.shop(w)
+        for s in [0.,.369,.49,.742,1.]:
+            breadth=.522 if 0.<s<1. else .307
+            xx=min(w-breadth*.5,max(breadth*.5,w*s))
             box(xx,-.09,1.649,breadth,.223,4.76,t.SILL)
-            for k in range(13):
-                box(xx,-.131,k*.35-.389,breadth+.035,.298,.319,stone)
-    if j==2:
-        box(.798,-.159,4.58,1.526,.062,.236,t.IVORY)
-        label('UNITY ST.',.798,-.194,4.582,.181,t.INK,font='Sans',max_width=1.45)
-        t.pipe(w-.14,14.241,r,-.335)
-
-
-
-
+            for k in range(13):box(xx,-.131,k*.35-.389,breadth+.035,.298,.319,stone)
+        return
+    import pizzarova
+    pizzarova.turn(w,j,stone)
+    if j==2:t.pipe(w-.14,14.241,r,-.335)
 
 def bridge_arcade(segment,w,r):
     """Brick returns above Frogmore Street: two adjoining ground-floor lots
@@ -130,7 +108,7 @@ def bridge_arcade(segment,w,r):
     second=segment==1
     back=segment>1
     L=4.043 if second else 0
-    box(w/2,-.047,(h-4.6)/2,w+.014,.119,h+4.6,brick)
+    box(w/2,-.047,(h+4.374)/2,w+.014,.119,h-4.374,brick)
     with frame(0,-.113,0):
         for level in (4.762,8.831,12.804):
             ledge(w,level,[(-.199,.147,.079,t.SOOT),(-.043,.174,.131,stone),(.047,.216,.048,t.LEAD)])
@@ -140,7 +118,8 @@ def bridge_arcade(segment,w,r):
         # The short white return is conspicuous in the long shot; the brickwork
         # behind it must still show from the junction.
         if segment==0:
-            box(.566,-.054,h*.5,1.174,.158,h,bright)
+            box(.566,-.054,(h+4.375)*.5,1.174,.158,h-4.375,bright)
+            box(.228,-.054,2.067,.479,.158,4.626,bright)
             for z in (4.762,8.831,12.804):
                 box(.566,-.149,z-.054,1.21,.244,.231,cream)
             box(.55,-.193,h-.251,1.28,.449,.574,bright)
@@ -160,6 +139,10 @@ def bridge_arcade(segment,w,r):
         # The two arches span both title boundaries. The second return and tall
         # rear flank are placed independently in their surveyed wall frames.
         if second:return
+        if segment==0:
+            import frogmore_front
+            frogmore_front.along_stair(7.276)
+            return
         for x in ([1.879,5.502] if not back else [w/2]):
             rad=1.537 if not back else w*.425
             spring=2.41
@@ -231,7 +214,16 @@ def replace(i,p,z,mini,h,r,occupied):
         z=18.925 if i==436318793 else z
         stone=t.M('F1EEE5','render')
         h=35.56-z
-    prism(p,mini,z+h,stone)
+    if i==PIZZA:
+        import pizzarova
+        pizzarova.shell(p,mini,z)
+        prism(p,z+3.015,z+h,stone)
+    elif i==436318793:
+        core=[tuple(a+.46*(b-a) for a,b in zip(p[k],p[3-k])) if k in (1,2) else p[k] for k in range(4)]
+        prism(p,mini,z-.351,stone)
+        prism(core,z-.355,z+4.397,stone)
+        prism(p,z+4.387,z+h,stone)
+    else:prism(p,mini,z+h,stone)
     prism(p,z+h-.004,z+h+.043,t.LEAD)
     for j,((x,y),(u,v)) in enumerate(zip(p,p[1:]+p[:1])):
         w=hypot(u-x,v-y)
@@ -259,8 +251,9 @@ def replace(i,p,z,mini,h,r,occupied):
                     for k in range(4):cyl(.04+k*w*.312,-.034,h+.511,.024,1.14,t.IRON)
                     for zc in (.52,1.044):box(w/2,-.031,h+zc,w,.051,.046,t.IRON)
 
-            elif i==436318793 and j in (1,2):
+            elif i==436318793 and j==1:
                 bridge_arcade(j,w,r)
+            elif i==436318793 and j==2:continue
             elif i in BRIDGE and j==1:
                 # Street View shows orange-red brick on the arched return,
                 # picked out in cream against the white Park Street elevation.

@@ -119,6 +119,9 @@ def rain_marks(x,b,h,r,length=.452):
         y=-.162-k*.00008
         face([(a-w,y,h),(a+.007,y,max(b,h-l)),(a+w,y,h)],color)
 def face_row(num,w,b,e,r,m,dim,side=False):
+    import park_sash
+    if not side and num!=75:m=park_sash.front_wall(num,m,e)
+    if num==75 and not side:m=t.M('C2B18E','stone.parade')
     first,wh,uh,ww,margin=dim
     n=(7 if num==73 else 5) if side else 3
     c=t.M('965240','brick') if num==74 and side else t.M('E9E9DF','brick') if num==76 and side else m
@@ -136,13 +139,29 @@ def face_row(num,w,b,e,r,m,dim,side=False):
                 if small:box(x,-.059,(head+sill)*.5,.058,.051,head-sill,W)
             else:
                 box(x,-.016,(sill+head)*.5,ww,.128,head-sill,c)
-            box(x,-.172,sill-.058,ww+.116,.224,.115,t.SILL)
-            box(x,-.179,sill-.01,ww+.168,.211,.052,CREAM if num<76 else W)
+            if side:
+                box(x,-.172,sill-.058,ww+.116,.224,.115,t.SILL)
+                box(x,-.179,sill-.01,ww+.168,.211,.052,CREAM if num<76 else W)
             if (side and num in (74,76)) or num==81:stonehead(x,head,ww,t.TRIM if num==74 else W if num==76 else c)
             if not tier and j not in blind:
                 if num in (73,75,79) and not side or side and (num==74 or num==73 and j==6):
                     rail(x,sill-.069,ww+.157,.233 if num==73 else .293,.673,num in (73,75))
                 if num in (73,75) and not side:
+                    # A continuous swept sill follows the bow of the rail.
+                    span=ww+.157;bow=.233 if num==73 else .293
+                    arc=[]
+                    for k in range(21):
+                        q=k/20-.5
+                        y=-.223-bow*(1-3.41*q*q)
+                        arc.append((x+q*span,y))
+                    prism(arc+[(x+.5*span,-.12),(x-.5*span,-.12)],sill-.132,sill-.038,t.SILL)
+                    lip=[(u,v-.008) for u,v in arc]+[(u,v+.026) for u,v in reversed(arc)]
+                    prism(lip,sill-.073,sill-.039,t.M('C9B692','trim'))
+                    for q in (-.4,0.,.4):
+                        y=-.201-bow*(1-3.41*q*q)
+                        u=x+q*span
+                        box(u,y,sill-.034,.079,.094,.054,t.IRON)
+                        beam((u,-.134,sill-.283),(u,y+.022,sill-.104),.023,t.IRON,7)
                     beam((x,-.156,head-.243),(x,-.221,head-.243),.142,t.IRON,14)
                     beam((x,-.225,head-.243),(x,-.237,head-.243),.113,W,14)
             if num in (75,85) and tier:rain_marks(x-.376,b,e-.348,r,1.445)
@@ -472,6 +491,20 @@ def timber_bench(x,y,z,w,r):
             box(a,v,.5*(bottom+z+.431),.078,.087,z+.431-bottom,t.IRON)
         box(x+s*(w*.5-.159),y,z+.409,.097,.514,.052,t.IRON)
     for j in range(5):box(x,y+(j-2)*.096,z+.458,w,.089,.053,t.WOOD)
+def swan(x,z,finish=t.IRON):
+    # A cast bracket lands back on the wall, not on the edge of the board.
+    box(x,-.241,z,.107,.231,.158,finish)
+    prev=(x,-.306,z)
+    for i in range(13):
+        q=i/12
+        p=(x,-.327-.538*q,z+.155*sin(pi*q)-.101*q)
+        beam(prev,p,.015,finish,8)
+        prev=p
+    cyl(x,-.865,z-.167,.129,.111,finish,14,.042)
+    cyl(x,-.865,z-.217,.147,.027,finish,14)
+    cyl(x,-.865,z-.233,.118,.011,t.IVORY,14)
+    sphere(x,-.865,z-.244,.028,.028,.031,t.FIRE,8,4)
+
 def shop75(w,b,r):
     m=t.M('192B3B')
     h=sc.casing(w,b,m,m,1.029)
@@ -479,7 +512,10 @@ def shop75(w,b,r):
     label('Boston',w*.187,-.467,b-.526,.572,W,font='Roman',max_width=1.779)
     label('Tea Party',w*.502,-.466,b-.532,.548,t.M('4C8DBB'),font='Roman',max_width=2.46)
     tea_leaves(w*.269,-.462,b-.368,.725,BLUE,SKY)
-    for j in range(4):ct.spot(.651+j*(w-1.303)/3,b+.236)
+    for j in range(4):swan(.651+j*(w-1.303)/3,b+.219)
+    for k in range(3):
+        a=w*(k+.5)/3
+        sc.wire([(a,-.176,b+.347),(a+.086,-.223,b+.281),(a-.153,-.220,b+.111)],.057,0,.009)
     with frame(.311,-.762,b+.677,pi/2):
         box(0,0,0,.942,.107,.864,m)
         beam((-.513,0,.462),(.688,0,.462),.026,t.IRON,7)
@@ -611,17 +647,27 @@ def spiral(x,y,z):
         sphere(x,y,z+dz*1.085,.144,.144,.124,t.IRON,12,6)
         beam((x,y,z+dz),(x,y+.481,z+dz),.024,BLACK,6)
     cyl(x,y,z,.111,.783,W,18)
-    for k,m in [(0,ct.RED),(1,BLUE)]:
+    for k,m in [(0,ct.RED),(1,ct.RED)]:
         def p(i,offset):
             a=i*pi/6+.5*k*pi*2+offset
             return (x+.116*cos(a),y+.116*sin(a),z-.384+.768*i/36)
         for i in range(36):face([p(i,0),p(i,1.2),p(i+1,1.2),p(i+1,0)],m)
 def shop77(w,b,r):
     span=w-1.353
-    h=sc.casing(span,b,BLACK,BLACK,1.067)
-    label("MEN’S CAVE",span*.501,-.439,b-.43,.474,W,font='Roman')
-    label('B A R B E R    S H O P',span*.499,-.443,b-.817,.127,W,font='Sans')
-    for x in (.689,2.081,span-2.007,span-.594):ct.spot(x,b-.06)
+    h=sc.casing(span,b,GRAY,t.M('4A5054'),1.067)
+    x=span*.501
+    box(x,-.458,b-.51,2.651,.092,.944,BLACK)
+    sc.trim(x,-.511,b-.51,2.558,.862,t.M('CCBDA0'),.018)
+    label("MEN’S CAVE",x,-.537,b-.462,.477,W,max_width=2.42,font='Roman')
+    label('B  R  I  S  T  O  L',x,-.538,b-.781,.127,t.IVORY,font='Sans')
+    for side,words in [(-1,'HAIR CUT & SHAVE'),(1,'BARBER SHOP')]:
+        w0=span*.5-1.37
+        a=x+side*(1.326+w0*.5)
+        label(words,a,-.444,b-.507,.211,t.IVORY,max_width=w0-.134,font='Sans')
+        for i in range(10):
+            point=lambda k:(x+side*1.153*k/10,-.533,b-.159-.148*(k/10)**2)
+            beam(point(i),point(i+1),.009,t.IVORY,6)
+        swan(x+side*.842,b+.124,GOLD)
     ms.opening(.19,3.677,h,BLACK,2,(),.427,2.608,.176)
     with frame(0,.488,.453):ms.opening(3.705,4.992,h-.453,BLACK,1,[0],0,2.155,.029)
     for x in (3.673,5.022):box(x,.059,h*.5,.139,.761,h,BLACK)
@@ -629,7 +675,7 @@ def shop77(w,b,r):
     steps(4.323,.518,1.262,-.074)
     box(4.329,.363,.338,1.219,.676,.361,t.KERB)
     timber_bench(1.694,-.634,footing.here(1.194,-.655),2.125,r)
-    spiral(3.631,-.626,2.297)
+    spiral(span-.174,-.671,b-1.206)
     for j in range(4):
         shops.shelf(r,1.892,.494,.859+j*.411,2.381,52)
     for x in [1.116,2.931,5.216]:

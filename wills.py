@@ -948,6 +948,8 @@ def build():
         build_hall()
         museum()
         frontage()
+    import lecture
+    lecture.build()
     import university_gate
     university_gate.build()
     import merchant
@@ -1181,14 +1183,9 @@ def museum():
                 x=(i-3.5)*4.78
                 rectwin(x,2.851,6.434,10.613,4)
                 rectwin(x,2.623,2.017,4.127,4)
-        p=[(-42.634,50.213),(-35.91,77.628),(-17.56,73.848),(-16.657,46.641),(-25.722,46.659)]
-        prism(p,-.193,21.283,marble)
-        for j in [0,1,3,4]:
-            a,b=p[j];c,d=p[(j+1)%len(p)];L=hypot(c-a,d-b)
-            with frame(c,d,0,atan2(b-d,a-c)):
-                course(L/2,-.171,20.967,L,.454)
-                for k in range(int(L/4)):
-                    rectwin((k+.5)*L/int(L/4),2.36,12.812,17.345,3)
+        # University Road, former lecture theatre. It is considerably lower
+        # than the gallery, with its own pitched roof. See lecture.build().
+
 def lamp(x,y,b):
     for z,h,r,r2 in [(.137,.274,.223,.224),(.561,.679,.162,.134),(.972,.169,.193,.167),(2.816,3.577,.079,.057),(4.513,.255,.174,.159)]:
         cyl(x,y,b+z,r,h,iron,10,r2)

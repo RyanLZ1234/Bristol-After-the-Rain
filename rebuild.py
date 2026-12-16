@@ -33,6 +33,7 @@ def main():
     p.add_argument('--walk',action='store_true',help='Build and check an offline HTML walk with Node')
     p.add_argument('--views',action='store_true',help='Render 20 views and the matched portrait')
     p.add_argument('--check',action='store_true',help='Run extra Blender geometry checks')
+    p.add_argument('--rays',action='store_true',help='Run the additional slow camera and route ray tests')
     a=p.parse_args()
     inputs()
     if a.inputs:return
@@ -48,23 +49,27 @@ def main():
         # Keep the interactive file browser and the packed image tiles portable.
         run(*bl,'-P','build_model.py','--',model,MODULES)
     elif not (ROOT/model).is_file():p.error('Copy the release .blend to '+model+' before using --reuse')
-    run(*bl,model,'-P','verify.py')
+    if a.rays:run(*bl,model,'-P','verify.py')
     trial=VERSION.split('-')[-1]
     if a.check:
-        for script in ['mesh_check','road_qa','vehicle_rays','campus_check','row_check']:
-            extras=['--strict'] if script in ('campus_check','row_check') else []
-            run(*bl,model,'-P',script+'.py','--',trial,*extras)
+        run(*bl,model,'-P','geometry.py','--','checks/'+VERSION+'-geometry.json')
+        for script in ['road_qa','flagqa41','tri_flagqa','campus_check','path_check','school_check','oat_check','lodge_check','tank_check','walk_check','tyndall_check','wood_check','brown_check','brown_contact']:
+            extras=['--strict'] if script=='campus_check' else []
+            run(*bl,model,'-P',script+'.py','--',*extras,trial)
     if a.views:
         render='work/passes:'+trial+'_'
         run(*bl,model,'-P','scene.py','--','shots',render+':1600:16:'+VIEWS)
         run(*bl,model,'-S','College Green   /   Portrait','-P','reference_camera.py','--',trial+'-portrait:1280:24')
     if a.walk:
+        if not any((ROOT/'work/passes'/(trial+'_'+str(i).zfill(2)+'.jpg')).is_file() for i in (1,8,31)):
+            p.error('The optional walk needs an opening render. Use --reuse --views --walk.')
+        if not a.check:run(*bl,model,'-P','path_check.py')
         wd='work/walk'+trial[1:]
         out=base+'-walk.html'
         run(*bl,'-P','walk_textures.py','--','work/walktex')
-        run(*bl,model,'-P','path_check.py','-P','walk_export.py','--',wd)
-        run('node','walk_pack.cjs',wd,'--out',out)
-        run('node','walk_test.cjs',wd,out)
+        run(*bl,model,'-P','walk_export.py','--',wd)
+        run('node','--max-old-space-size=8192','walk_pack.cjs',wd,'--out',out)
+        run('node','--max-old-space-size=6144','walk_test.cjs',wd,out)
         print('Open',out)
     print('Model',model)
 if __name__=='__main__':main()

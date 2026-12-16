@@ -9,7 +9,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
 const deg=Math.PI/180;
 let info,nav,engine,busy=true,currentID=1,openFrame=null,raf=0;
-const images=new Map([[31,el('cover')]]);
+const images=new Map([[+el('cover').dataset.hero||31,el('cover')]]);
 for(const node of $$('[data-still]'))images.set(+node.dataset.still,node);
 const frames=[...images.keys()].sort((a,b)=>a-b);
 const clean=name=>name.replace(/^\d+\s+/,'').replace(/^[A-Z]\s*\/\s*/,'').replace(/\s+/g,' ').trim();
@@ -92,31 +92,73 @@ let foot=null,player=false,tour=0,direction=1,station=0,drag=null,wetness=1;
 let dirty=true,since=0,stamp=0,previous=0,fps=0,framesSeen=0,total=0,moving=false,quality=1;
 let toastTime=0,ease=false,stats=null,overviewMap=null,groundMap=null,keyboard=false;
 const height=1.68;
-let campus=false,extent=580,resumeStreet=0;
-function setLine(on){
-  on=!!(on&&info.campus);
-  if(on&&!campus)resumeStreet=station;
-  campus=on;extent=campus?info.extent:580;
-  el('changeLine').textContent=on?'主街 ↔':'校园阶梯 ↔';
-  el('lineTitle').textContent=on?'Park Row　—　Woodland Road':'College Green　—　Wills Memorial Building';
-  el('mainLine').hidden=on;el('campusLine').hidden=!on;
+let walk=null,lineKey='road';
+let george=false,campus=false,bridge=false,extent=580,resumeStreet=0;
+function lineOptions(){
+  return [['road','主街'],['bridge','高架桥环线'],['campus','校园阶梯'],['george','音乐厅支路']]
+    .filter(([k])=>info[k]).concat(Object.entries(info.walks||{}).map(([k,v])=>[k,v.name]));
+}
+function nextLine(){
+  const a=lineOptions();
+  return a[(a.findIndex(([key])=>key===lineKey)+1)%a.length];
+}
+function setLine(name='road'){
+  if(name!=='road'&&lineKey==='road')resumeStreet=station;
+  lineKey=name;
+  walk=info.walks?.[name]||null;
+  campus=!!(name==='campus'&&info.campus);
+  bridge=!!(name==='bridge'&&info.bridge);
+  george=!!(name==='george'&&info.george);
+  extent=walk?walk.extent:george?info.georgeExtent:bridge?info.bridgeExtent:campus?info.extent:580;
+  el('changeLine').textContent=nextLine()[1]+' ↔';
+  el('lineTitle').textContent=walk?walk.title:george?'Great George Street　—　Brandon Hill':bridge?'Park Street　—　Frog Lane　—　Frogmore Street':campus?'Park Row　—　Woodland Road':'College Green　—　Wills Memorial Building';
+  el('mainLine').hidden=name!=='road';
+  el('georgeLine').hidden=!george;el('campusLine').hidden=!campus;el('bridgeLine').hidden=!bridge;
+  el('districtLine').hidden=!walk;
+  if(walk){
+    el('districtLine').replaceChildren();
+    for(const [at,label] of walk.stops){
+      const b=document.createElement('button');
+      b.textContent=label;b.onclick=()=>{jump(at);canvas.focus()};el('districtLine').append(b);
+    }
+  }
   el('track').max=extent;
 }
-function switchLine(){
-  if(!info.campus)return;
-  setLine(!campus);
-  jump(campus?0:resumeStreet);
-  if(campus)say('校园阶梯　 ·　 空格开始　 ·　 B 反向　 ·　 N 返回主街');
+function switchLine(target){
+  if(typeof target!=='string')target=nextLine()[0];
+  const linked=walk&&target==='road'&&Math.min(station,extent-station)<1.25;
+  setLine(target);
+  jump(target==='road'?(linked?580:resumeStreet):0);
+  if(walk)say(walk.name+'　·　空格自动漫步　·　B 反向　·　'+walk.key+' 回主街');
+  if(george)say('Great George Street　·　空格自动漫步　·　B 反向　·　T 回主街');
+  if(campus)say('校园阶梯　 ·　 空格开始　 ·　 B 反向　 ·　 N 切换线路');
+  if(bridge)say('高架桥环线　 ·　 空格开始　 ·　 B 反向　 ·　 J 返回主街');
   canvas.focus();
 }
-function onCampus(pos){
-  if(!info.campus)return false;
-  const j=WalkCore.nearest(info.campus,...pos);
-  const a=info.campus[j];
-  return Math.hypot(a[0]-pos[0],a[1]-pos[1])<17;
+function nearby(pos){
+  for(const [key,a] of Object.entries(info.walks||{})){
+    const q=a.path[WalkCore.nearest(a.path,...pos)];
+    if(Math.hypot(q[0]-pos[0],q[1]-pos[1],q[2]-pos[2])<12)return key;
+  }
+  for(const name of ['bridge','campus','george']){
+    const line=info[name];
+    if(!line)continue;
+    const q=line[WalkCore.nearest(line,...pos)];
+    if(Math.hypot(q[0]-pos[0],q[1]-pos[1],q[2]-pos[2])<(name==='campus'?17:name==='george'?8:3.3))return name;
+  }
+  return 'road';
 }
-const getPoint=k=>campus?WalkCore.routeAt(info.campus,k*(info.campus.length-1)/extent):WalkCore.routeAt(info.road,k);
-const getIndex=()=>campus?WalkCore.nearest(info.campus,...cam.pos)*extent/(info.campus.length-1):WalkCore.nearest(info.road,cam.pos[0],cam.pos[1]);
+function getPoint(k){
+  const route=walk?walk.path:george?info.george:campus?info.campus:bridge?info.bridge:info.road;
+  return WalkCore.routeAt(route,k*(route.length-1)/extent);
+}
+function getIndex(){
+  if(lineKey==='road')return WalkCore.nearest(info.road,cam.pos[0],cam.pos[1]);
+  const line=walk?walk.path:george?info.george:campus?info.campus:info.bridge;
+  const i=WalkCore.nearest(line,cam.pos[0],cam.pos[1],foot?foot[2]:cam.pos[2]-height);
+  if((bridge||walk&&walk.name==='Triangle')&&i===0&&station>extent-.6)return extent;
+  return i*extent/(line.length-1);
+}
 function say(s,duration=3800){
   clearTimeout(toastTime);el('tip').textContent=s;el('tip').hidden=false;
   toastTime=setTimeout(()=>{el('tip').hidden=true},duration);
@@ -140,9 +182,9 @@ function setFoot(f){
 }
 function land(){
   const [x,y,z]=cam.pos;
-  const drop=Math.abs(z-height-nav.at(x,y,false));
+  const drop=Math.abs(z-height-nav.at(x,y,false,z-height));
   const high=!Number.isFinite(drop)||drop>3;
-  const p=(high&&nav.spawn(x,y,13,.617))||nav.spawn(x,y,9);
+  const p=(high&&nav.spawn(x,y,13,.617,z-height))||nav.spawn(x,y,9,.194,z-height);
   if(!p){
     say('当前在步行范围外，已回到最近的街道位置。');
     return jump(getIndex());
@@ -159,7 +201,7 @@ function land(){
       let score=0;
       for(const theta of [yaw-.26,yaw,yaw+.26]){
         for(let d=.25;d<=4.75;d+=.25){
-          if(!isFinite(nav.stand(p[0]+d*Math.sin(theta),p[1]+d*Math.cos(theta),.1)))break;
+          if(!isFinite(nav.stand(p[0]+d*Math.sin(theta),p[1]+d*Math.cos(theta),.1,p[2])))break;
           score+=.25;
         }
       }
@@ -177,13 +219,16 @@ function survey(i){
   stop();closePanels();
   const row=info.cameras.find(v=>v[0]===i);
   if(!row)return;
-  setLine(i>=101&&i<=107);
+  const branch=Object.keys(info.walks||{}).find(k=>info.walks[k].ids.includes(i));
+  setLine(branch?branch:i>=117&&i<=124?'george':i>=108&&i<=116?'bridge':i>=101&&i<=107?'campus':'road');
   currentID=i;
   const [,name,p,d,lens,shift]=row;
   cam.pos=p.slice();cam.fov=2*Math.atan(18/lens);cam.shift=shift;
   cam.yaw=Math.atan2(d[0],d[1]);cam.pitch=Math.asin(clamp(d[2],-1,1));
-  const floor=nav.stand(p[0],p[1]);
-  setFoot(isFinite(floor)&&Math.abs(p[2]-floor-height)<.694?[p[0],p[1],floor]:null);
+  const floor=nav.stand(p[0],p[1],.194,p[2]-height);
+  const landing=info.landings?.[i];
+  if(landing){setFoot(landing.slice());cam.pos=[landing[0],landing[1],landing[2]+height]}
+  else setFoot(isFinite(floor)&&Math.abs(p[2]-floor-height)<.694?[p[0],p[1],floor]:null);
   ease=false;
   station=getIndex();tour=station;
   const a=getPoint(station-3),b=getPoint(station+3);
@@ -191,17 +236,29 @@ function survey(i){
   redraw();canvas.focus({preventScroll:true});
 }
 function heading(index,sign){
-  if(campus){
-    const a=getPoint(index-.82*sign),b=getPoint(index+3.13*sign);
+  if(campus||bridge){
+    // Keep the view on each short flight, not across the divider wall
+    // towards the other half of a folded staircase.
+    const a=getPoint(index-(bridge?.42:.82)*sign),b=getPoint(index+(bridge?1.72:3.13)*sign);
     const c=getPoint(index+1.87*sign),d=getPoint(index-.7*sign);
     const y=Math.atan2(b[0]-a[0],b[1]-a[1]);
     const slope=Math.atan2(c[2]-d[2],Math.hypot(c[0]-d[0],c[1]-d[1]));
-    return [y,.055+slope*(slope<0?.89:.594)];
+    return [y,(bridge?-.025:.055)+slope*(slope<0?.89:.594)];
   }
   const a=getPoint(index-2*sign),b=getPoint(index+10*sign);
   let yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);
   let pitch=Math.atan2(b[2]-a[2],Math.hypot(b[1]-a[1],b[0]-a[0]))+.084;
-  if(sign>0&&index>436){
+  if(walk){
+    // Short glances to either side are relative to the recorded line.
+    // Reverse the yaw offset when following it back to the starting point.
+    const look=walk.look;
+    let j=1;
+    while(j<look.length-1&&look[j][0]<index)j++;
+    const [s0,p0,k0]=look[j-1],[s1,p1,k1]=look[j];
+    let t=clamp((index-s0)/(s1-s0),0,1);t=t*t*(3-2*t);
+    yaw+=(p0+(p1-p0)*t)*deg*sign;
+    pitch+=((k0+(k1-k0)*t)*deg-.084);
+  }else if(sign>0&&index>436){
     // Same tower target as the Blender traverse. Blend across the short arc
     // at north, rather than interpolating the discontinuity at ±PI.
     const [x,y,z]=getPoint(index),dx=-413.26-x,dy=186.84-y;
@@ -214,18 +271,19 @@ function heading(index,sign){
 function jump(index,s=1){
   stop();closePanels();
   tour=station=clamp(index,0,extent);
-  direction=station<=.01?1:station>=extent-.01?(campus?-1:1):s;
+  direction=station<=.01?1:station>=extent-.01?(lineKey!=='road'?-1:1):s;
   const p=getPoint(station);
-  setFoot(nav.spawn(p[0],p[1])||p);
+  setFoot(nav.spawn(p[0],p[1],4,.194,p[2])||p);
   cam.pos=[foot[0],foot[1],foot[2]+height];
   [cam.yaw,cam.pitch]=heading(station,direction);
-  cam.fov=campus?84*deg:(72+35*clamp((station-499)/78,0,1))*deg;cam.shift=0;currentID=0;ease=false;
+  cam.fov=walk?78*deg:campus||bridge||george?84*deg:(72+35*clamp((station-499)/78,0,1))*deg;cam.shift=0;currentID=0;ease=false;
   redraw();
 }
 function play(){
   if(player){stop();redraw();return}
   const restore=station;
-  if(!foot||Math.hypot(cam.pos[0]-getPoint(station)[0],cam.pos[1]-getPoint(station)[1])>.32)jump(restore,direction);
+  const start=getPoint(station);
+  if(!foot||Math.hypot(foot[0]-start[0],foot[1]-start[1],foot[2]-start[2])>.32)jump(restore,direction);
   tour=station;
   if(tour<.1)direction=1;if(tour>extent-.1)direction=-1;
   player=true;currentID=0;cam.shift=0;
@@ -262,24 +320,24 @@ function advance(dt){
       const x=(sy*along+cy*s)*speed,y=(cy*along-sy*s)*speed;
       if(foot)nav.move(foot,x,y);
       else{
-        cam.pos[0]=clamp(cam.pos[0]+x,-842,346);cam.pos[1]=clamp(cam.pos[1]+y,-485,483);
-        cam.pos[2]=clamp(cam.pos[2]+(e+f*Math.sin(cam.pitch))*speed,3,422);
+        cam.pos[0]=clamp(cam.pos[0]+x,-842,346);cam.pos[1]=clamp(cam.pos[1]+y,-485,info.district?725:483);
+        cam.pos[2]=clamp(cam.pos[2]+(e+f*Math.sin(cam.pitch))*speed,3,info.district?750:422);
       }
       ease=true;
     }
   }
   if(player&&foot){
-    const t=clamp(tour+dt*(campus?(fast?3.51:1.393):(fast?5.92:2.694))*direction,0,extent);
+    const t=clamp(tour+dt*(walk?(fast?5.34:1.886):campus||bridge?(fast?3.51:1.393):(fast?5.92:2.694))*direction,0,extent);
     const a=getPoint(t);
     nav.move(foot,a[0]-foot[0],a[1]-foot[1]);
     if(Math.hypot(foot[0]-a[0],foot[1]-a[1])>.17){
       stop();say('前方有障碍，切换步行绕行。');
     }else{
       station=tour=t;
-      const [u,v]=heading(tour,direction),weight=1-Math.exp(-dt*(campus?5.13:4.11));
+      const [u,v]=heading(tour,direction),weight=1-Math.exp(-dt*(campus||bridge?5.13:4.11));
       cam.yaw+=bearing(u-cam.yaw)*weight;cam.pitch+=(v-cam.pitch)*weight;
-      if(t>480&&direction>0)cam.fov+=((72+35*clamp((t-499)/78,0,1))*deg-cam.fov)*weight;
-      if((t>=extent&&direction>0)||(t<=0&&direction<0)){stop();say('已到达路线端点，可转身或继续自由移动。')}
+      if(!walk&&t>480&&direction>0)cam.fov+=((72+35*clamp((t-499)/78,0,1))*deg-cam.fov)*weight;
+      if((t>=extent&&direction>0)||(t<=0&&direction<0)){stop();say(info.walks?.triangle&&direction>0&&lineKey==='road'?'已到坡顶。按 Y 转入 Triangle 环线，空格开始。':'已到达路线端点，可转身或继续自由移动。')}
     }
     actual=true;
   }
@@ -309,11 +367,14 @@ function makeMap(){
   }
   ctx.putImageData(img,0,0);groundMap=tile;
 }
+function atlasExtent(){
+  return info.district?[-264,126,1040]:[-191,-49,554];
+}
 function paintMap(elm,big=false){
   const ctx=elm.getContext('2d'),g=nav.full;
   const w=elm.width,mid=w*.5;
-  const width=big?554:118,px=w/width;
-  const x=big?-191:cam.pos[0],y=big?-49:cam.pos[1];
+  const [xc,yc,span]=atlasExtent(),width=big?span:bridge?52:118,px=w/width;
+  const x=big?xc:cam.pos[0],y=big?yc:cam.pos[1];
   const point=(a,b)=>[mid+(a-x)*px,mid-(b-y)*px];
   ctx.fillStyle='#132225';ctx.fillRect(0,0,w,w);
   const [a,b]=point(g.x0,g.y0+g.h/g.res);
@@ -323,6 +384,16 @@ function paintMap(elm,big=false){
     const q=info.road[j],xy=point(...q);if(!j)ctx.moveTo(...xy);else ctx.lineTo(...xy);
   }
   ctx.stroke();
+  for(const a of Object.values(info.walks||{})){
+    ctx.strokeStyle=a.colour;ctx.lineWidth=a===walk?7:big?5:3;ctx.beginPath();
+    a.path.forEach((p,j)=>{if(j%10&&j<a.path.length-1)return;const xy=point(...p);if(j)ctx.lineTo(...xy);else ctx.moveTo(...xy)});
+    ctx.stroke();
+  }
+  if(info.george){
+    ctx.strokeStyle='#c1db87';ctx.lineWidth=big?6:4;ctx.beginPath();
+    info.george.forEach((p,j)=>{if(j%12)return;const xy=point(...p);if(j)ctx.lineTo(...xy);else ctx.moveTo(...xy)});
+    ctx.stroke();
+  }
   if(info.campus){
     ctx.strokeStyle='#7fe8df';ctx.lineWidth=big?5:4;ctx.beginPath();
     info.campus.forEach((p,j)=>{if(j%6)return;const xy=point(...p);if(j)ctx.lineTo(...xy);else ctx.moveTo(...xy)});
@@ -333,9 +404,27 @@ function paintMap(elm,big=false){
       ctx.strokeText('Woodland Rd',u+9,v+7);ctx.fillText('Woodland Rd',u+9,v+7);
     }
   }
+  if(info.bridge){
+    ctx.strokeStyle='#ffa595';ctx.lineWidth=big?4:5;ctx.beginPath();
+    info.bridge.forEach((p,j)=>{if(j%3)return;const xy=point(...p);if(j)ctx.lineTo(...xy);else ctx.moveTo(...xy)});
+    ctx.stroke();
+    if(big){
+      const [u,v]=point(...info.bridge[805]);ctx.lineWidth=6;ctx.strokeStyle='#10191c';
+      ctx.font='22px Georgia';ctx.fillStyle='#ffb7a5';
+      ctx.strokeText('Frog Lane',u-132,v+23);ctx.fillText('Frog Lane',u-132,v+23);
+    }
+  }
   if(big){
+    if(info.district){
+      ctx.font='26px Georgia';ctx.fillStyle='#e6f6c5';ctx.lineWidth=8;ctx.strokeStyle='#121b1f';
+      for(const [id,label,dx,dy] of [[118,'St George’s',-172,0],[122,'Brandon Hill',-189,16],[123,'Charlotte St S',-184,-26],
+        [128,'Triangle',-117,-24],[133,'Geography',-159,-16],[136,'Royal Fort',20,8],[140,'Tyndall Ave',-91,-29],[131,'Park Row',23,-9],[142,'St Michael’s Hill',-25,-20]]){
+        const [xx,yy]=point(...info.cameras.find(v=>v[0]===id)[2]);ctx.beginPath();ctx.arc(xx,yy,7,0,Math.PI*2);ctx.fill();
+        ctx.strokeText(label,xx+dx,yy+dy);ctx.fillText(label,xx+dx,yy+dy);
+      }
+    }
     ctx.font='25px Georgia';ctx.lineWidth=8;ctx.strokeStyle='#10191c';ctx.fillStyle='#fff6e2';
-    for(const [at,label,dx,dy] of [[16,'Canons Road',-29,42],[101,'College Green',-158,-34],[219,'Park Street',18,31],[350,'Folk House',24,9],[378,'Great George St',41,-22],[491,'The Avenue',-173,-38],[579,'Wills Memorial',-72,-59]]){
+    for(const [at,label,dx,dy] of [[16,'Canons Road',-29,42],[101,'College Green',-155,35],[219,'Park Street',24,41],[350,'Folk House',26,24],[378,'Great George St',41,-8],[491,'The Avenue',-172,-8],[579,'Wills Memorial',-145,-32]]){
       const [x,y]=point(...info.road[at]);
       ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
       ctx.strokeText(label,x+dx,y+dy);ctx.fillText(label,x+dx,y+dy);
@@ -352,7 +441,20 @@ function paintMap(elm,big=false){
 function drawHud(){
   if(hud.hidden)return;
   const frame=info.cameras.find(c=>c[0]===currentID);
-  const title=frame?clean(frame[1]):campus?(station<8?'Park Row':station<26?'University Gate':station<68?'Woodland steps':station<81?'Merchant Venturers Building':'Woodland Road'):station<199?'College Green':station>541?'Wills Memorial Building':station>464?'Upper Park Street':station>228?'Park Street':'Park Street Viaduct';
+  let district='';
+  if(walk){
+    for(const [m,label] of walk.captions)if(station>=m)district=label;
+  }
+  if(info.district&&!player&&lineKey==='road'){
+    let nearest=Infinity;
+    for(const [id,name,p] of info.cameras)if((id>=117&&id<143)||id>=146){
+      const dx=Math.hypot(cam.pos[0]-p[0],cam.pos[1]-p[1]);
+      if(dx<nearest){district=clean(name).split(' / ')[0].trim();nearest=dx}
+    }
+    const q=WalkCore.routeAt(info.road,station);
+    if(nearest>218||nearest>=Math.hypot(cam.pos[0]-q[0],cam.pos[1]-q[1]))district='';
+  }
+  const title=frame?clean(frame[1]):district|| (george?(station<46?'Great George Street':station<92?'St George’s Bristol':station<174?'Great George Street':station<218?'Charlotte Street South':'Brandon Hill'):bridge?(station<5?'City Hall':station<24?'City Hall Steps':station<29?'Frog Lane':station<47?'Under the Viaduct':station<56?'Frogmore Street':station<71?'Central Chambers':station<94?'Park Street Viaduct':'Park Street Crossing'):campus?(station<8?'Park Row':station<26?'University Gate':station<68?'Woodland steps':station<81?'Merchant Venturers Building':'Woodland Road'):station<199?'College Green':station>541?'Wills Memorial Building':station>464?'Upper Park Street':station>228?'Park Street':'Park Street Viaduct');
   el('title').textContent=title;
   const focal=Math.round(18/Math.tan(cam.fov/2));
   el('caption').textContent=(currentID?'№ '+String(currentID).padStart(2,'0')+'　/　':'')+focal+' mm　 ·　 '+cam.pos[2].toFixed(1)+' m AOD　 ·　 '+String((Math.round(cam.yaw/deg)+36000)%360).padStart(3,'0')+'°';
@@ -434,6 +536,7 @@ function toggleWet(){
   wetness=wetness===1?.27:wetness===.27?0:1;
   el('wet').textContent=wetness===1?'雨后':wetness===0?'干燥':'微湿';redraw();
 }
+const shortcuts=[[8,'主街'],[118,'音乐厅'],[123,'山坡住宅'],[133,'地理系'],[136,'Royal Fort'],[140,'Tyndall'],[128,'Triangle'],[127,'Wills'],[143,'俯视']];
 function ready(){
   makeMap();busy=false;
   el('intro').hidden=true;hud.hidden=false;
@@ -446,7 +549,7 @@ function ready(){
   el('wet').onclick=toggleWet;
   el('snap').onclick=capture;
   el('quality').onchange=()=>{quality=+el('quality').value;canvas.focus();redraw()};
-  el('changeLine').hidden=!info.campus;el('changeLine').onclick=switchLine;
+  el('changeLine').hidden=!info.campus&&!info.bridge;el('changeLine').onclick=switchLine;
   el('track').oninput=e=>{jump(+e.target.value,direction);redraw(true)};
   el('search').oninput=menu;
   el('search').onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();el('menu').querySelector('button')?.click()}};
@@ -457,10 +560,11 @@ function ready(){
   }
   el('atlas').onclick=e=>{
     const r=e.currentTarget.getBoundingClientRect();
-    const x=-191+((e.clientX-r.left)/r.width-.5)*554,y=-49-((e.clientY-r.top)/r.height-.5)*554;
-    const p=nav.spawn(x,y,9);
+    const [xc,yc,span]=atlasExtent();
+    const x=xc+((e.clientX-r.left)/r.width-.5)*span,y=yc-((e.clientY-r.top)/r.height-.5)*span;
+    const p=nav.spawn(x,y,9,.194,e.shiftKey&&info.bridge?12.9:undefined);
     if(!p){say('此处没有可站立的地面，请点击街道或空地。');return}
-    stop();closePanels();setLine(onCampus(p));setFoot(p);currentID=0;
+    stop();closePanels();setLine(nearby(p));setFoot(p);currentID=0;
     cam.pos=[p[0],p[1],p[2]+height];station=getIndex();cam.pitch=.075;cam.fov=72*deg;cam.shift=0;
     ease=false;canvas.focus();redraw();
   };
@@ -487,8 +591,19 @@ function ready(){
   addEventListener('resize',()=>redraw(true));
   addEventListener('blur',()=>{keys.clear();drag=null});
   document.addEventListener('visibilitychange',()=>{keys.clear();previous=performance.now();redraw()});
-  survey(1);
-  say('拖动画面环视　 ·　 WASD 移动　 ·　 G 飞行　 ·　 空格漫步　 ·　 ? 操作说明',8400);
+  if(info.district){
+    el('quick').hidden=false;el('districtHelp').hidden=false;
+    for(const [key,a] of Object.entries(info.walks||{})){
+      const b=document.createElement('button');
+      b.textContent=a.key+' '+a.name+' · 漫步';
+      b.style.color=a.colour;b.onclick=()=>switchLine(key);el('quick').append(b);
+    }
+    shortcuts.forEach(([id,label],j)=>{
+      const b=document.createElement('button');b.textContent=(j+1)+' '+label;b.onclick=()=>survey(id);el('quick').append(b);
+    });
+  }
+  survey(info.district?8:1);
+  say('拖动画面环视　 ·　 WASD 移动　 ·　 G 飞行　 ·　 空格漫步　 ·　 C 选地点　 ·　 ? 帮助',8400);
 }
 const controlKeys=['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
@@ -511,9 +626,14 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();keys.add(k);redraw(true);return;
   }
   if(e.repeat)return;
+  if(info.district&&/^Digit[1-9]$/.test(k)){e.preventDefault();survey(shortcuts[Number(k.slice(-1))-1][0]);return}
+  for(const [key,a] of Object.entries(info.walks||{})){
+    if(k==='Key'+a.key){e.preventDefault();switchLine(walk===a?'road':key);return}
+  }
+  if(k==='KeyT'&&info.george){e.preventDefault();switchLine(george?'road':'george');return}
   const action={Space:play,KeyB:reverse,KeyG:()=>switchMode(!foot),KeyM:overview,
     KeyC:places,KeyH:()=>{toggleControls();redraw()},KeyF:full,Slash:helpMe,KeyP:capture,
-    KeyR:openGallery,KeyN:switchLine,Home:()=>jump(0),End:()=>jump(extent),
+    KeyR:openGallery,KeyN:switchLine,KeyJ:()=>info.bridge&&switchLine(bridge?'road':'bridge'),Home:()=>jump(0),End:()=>jump(extent),
     BracketLeft:()=>survey(currentID>1?currentID-1:info.cameras.length),
     BracketRight:()=>survey(currentID%info.cameras.length+1)};
   if(action[k]){e.preventDefault();action[k]()}

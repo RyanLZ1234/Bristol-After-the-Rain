@@ -37,15 +37,22 @@ def stair_surface(x,y):
     return limit,np.maximum(weight,extra)
 
 def lower(v,f):
-    from parkbed import split,local,T,origin
+    from parkbed import local,T,origin
     xy=local(v);bb=xy[f]
     l,b=bb.min(1).T;r,t=bb.max(1).T
     choose=(r>-17.1)&(l<21.3)&(b<-41.0)&(t>-62.42)
     if not choose.any():return v,f
     pts=np.column_stack([xy,v[:,2]])
-    vertices=[];tri=[]
     lines=[np.unique(np.r_[np.arange(-17.,21.3,.56),[-17.15,-16.42,-7.416,-4.268,-2.664,1.113,3.0,5.728,9.116,12.741,16.36,16.762,20.306,21.31]]),
            np.unique(np.r_[np.arange(-62.36,-41.11,.56),[-62.461,-61.344,-60.722,-57.671,-56.409,-54.565,-51.694,-49.487,-47.613,-42.765,-41.85,-40.937]])]
+    return clip_grade(v,f,pts,choose,lines,stair_surface,T,origin)
+
+def clip_grade(v,f,pts,choose,lines,level,T,origin,raise_floor=False):
+    """Refine only intersecting triangles. AOD and blend are evaluated at
+    the new cut lines so an original long face cannot cross the new floor.
+    """
+    from parkbed import split
+    vertices=[];tri=[]
     for points in pts[f[choose]]:
         pieces=[points.tolist()]
         for axis,values in enumerate(lines):
@@ -57,8 +64,9 @@ def lower(v,f):
             vertices.extend(poly)
             for i in range(1,len(poly)-1):tri.append((k,k+i,k+i+1))
     a,ix=np.unique(np.asarray(vertices).round(8),return_inverse=True,axis=0)
-    cap,weight=stair_surface(*a[:,:2].T)
-    a[:,2]-=weight*np.maximum(0,a[:,2]-cap)
+    cap,weight=level(*a[:,:2].T)
+    difference=a[:,2]-cap
+    a[:,2]-=weight*(difference if raise_floor else np.maximum(0,difference))
     a[:,:2]=a[:,:2]@T+origin
     a=a.astype(v.dtype)
     idx=np.ravel(ix)[np.asarray(tri)]

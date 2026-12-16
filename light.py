@@ -13,6 +13,9 @@ STUDIES={
  'D':(1.237,1.429,.754,(.88,.946,1.083),.89,.691,25,.329,.213,1380,'ADBED1',.068),
  'E':(.535,1.369,.721,(.888,.958,1.102),1.014,.539,28,.34,.241,1450,'B6C8DE',.056),
  'F':(5.452,1.47,.728,(.912,.963,1.041),.887,.403,30,.315,.192,1510,'B1CCE0',.063),
+ 'V':(3.637,1.152,.864,(.958,.984,1.022),.294,.316,48,.356,.158,1180,'AEC1DA',.029),
+ 'W':(3.248,1.327,.894,(.951,.987,1.023),.436,.243,57,.349,.163,1190,'B1C4D9',.027),
+ 'T40':(4.62,1.324,.888,(.968,.995,1.013),.431,.61,38,.504,.181,1170,'BECFDC',.032),
 }
 def relight(sc,version='B'):
     rot,gm,pwr,cool,k,sunpow,ang,exp,haze,depth,col,glow=STUDIES[version]
@@ -57,4 +60,47 @@ def relight(sc,version='B'):
     src.name='Veiled sun / aligned with overcast'
     src.data.energy=sunpow;src.data.angle=radians(ang);src.data.color=(1,.895,.781)
     atmosphere(sc,intensity=haze,scale=depth,colour=col,bloom=glow)
+    if version in ('V','W','T40'):
+        import optics
+        sc.view_settings.view_transform='Standard'
+        sc.view_settings.look='None'
+        if version=='T40':
+            optics.install(sc,sensitivity=.014/2.44949,detail=.128,edge=.024,coupling=.51,
+                           ceiling=2.36,print_response=True)
+        else:
+            optics.install(sc,sensitivity=.0084,detail=.211,edge=.046,coupling=.423,
+                           ceiling=2.36,print_response=True)
+    else:
+        sc.view_settings.view_transform='AgX'
+        sc.view_settings.look='AgX - Medium High Contrast'
     sc['Light study']=version
+
+
+def portrait_light(main,portrait,heading=181.,altitude=43.,disk=1.298,
+                   energy=6.93,ev=.166,sky=.74,gm=.973):
+    """Two lighting observations, one linked street. Only the world,
+    direct light and drying of the road differ for the photo survey."""
+    key=next(o for o in main.collection.objects if o.type=='LIGHT' and o.data.type=='SUN')
+    portrait.collection.objects.unlink(key)
+    sun=key.copy()
+    sun.data=key.data.copy()
+    sun.name='Opening in the cloud  /  photograph'
+    sun.data.name='Direct sun  /  photograph'
+    portrait.collection.objects.link(sun)
+    a=radians(heading);b=radians(altitude)
+    sun.rotation_euler=Vector((sin(a)*cos(b),cos(a)*cos(b),sin(b))).to_track_quat('Z','Y').to_euler()
+    sun.data.energy=energy
+    sun.data.angle=radians(disk)
+    sun.data.color=(1.,.927,.806)
+    portrait.view_settings.exposure=ev
+    portrait.world=main.world.copy()
+    portrait.world.name='College Green  /  dry interval'
+    for n in portrait.world.node_tree.nodes:
+        if n.type=='MAPPING':n.inputs['Rotation'].default_value[2]=a-radians(119.4)
+        if n.type=='BACKGROUND':n.inputs['Strength'].default_value=sky
+        if n.type=='GAMMA':n.inputs[1].default_value=gm
+    portrait['Bristol drying']=1.
+    portrait['Light study']='Portrait  /  late sun'
+    for sc in (main,portrait):
+        sc.id_properties_ui('Bristol drying').update(min=0.,max=1.,description='0 rain. 1 dry tarmac.')
+        assert len([o for o in sc.objects if o.type=='LIGHT' and o.data.type=='SUN'])==1

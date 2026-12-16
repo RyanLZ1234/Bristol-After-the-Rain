@@ -4,8 +4,21 @@
 'use strict';
 const {decode,invalid}=require('./walk_core.js');
 module.exports=function buildGrid(h,bytes){
-  const w=4032,H=4032,res=6,x0=-560,y0=-390,n=w*H;
-  h.grid={w,h:H,x0,y0,res};
+  // Delta decoding is destructive. Decode the shared mesh stream once,
+  // then project it onto each level using independent solid-height bands.
+  for(const c of h.chunks)if(c[5]!==7&&c[5]!==8)decode(c,bytes);
+  const g=h.grid=h.district?{w:5856,h:6192,x0:-752,y0:-390,res:6}
+                         :{w:4032,h:4032,x0:-560,y0:-390,res:6};
+  const base=raster(h,bytes,g);
+  if(!h.bridge)return base;
+  // A 72 m tile around Park Street bridge. The public space over Frog
+  // Lane and the passage under it share XY but have independent blockers.
+  g.fine={w:1728,h:1728,x0:-215,y0:-156,res:24};
+  g.low={...g.fine};
+  return Buffer.concat([base,raster(h,bytes,g.fine),raster(h,bytes,g.low,true)]);
+};
+function raster(h,bytes,g,lower=false){
+  const {w,h:H,x0,y0,res}=g, n=w*H;
   const floor=new Int16Array(n).fill(invalid),occ=new Uint16Array(n),sky=new Uint8Array(n);
   let ground=false,solid=false,tree=false;
   // Quantised heights in cm. Projected points are in continuous grid units.
@@ -99,7 +112,7 @@ module.exports=function buildGrid(h,bytes){
   }
   function ingest(chunk,passage=false){
     const [,k,lo,d,counts,kind,inst]=chunk;
-    const v=kind===11&&!passage?new Uint16Array(bytes.buffer,bytes.byteOffset+chunk[0],5*k+counts[4]*3):decode(chunk,bytes),M=h.instances[inst]||[null];
+    const v=new Uint16Array(bytes.buffer,bytes.byteOffset+chunk[0],5*k+counts[4]*3),M=h.instances[inst]||[null];
     if(inst<0&&(lo[0]>=x0+w/res||lo[1]>=y0+H/res||lo[0]+d[0]<x0||lo[1]+d[1]<y0))return;
     const X=new Float64Array(k),Y=new Float64Array(k),Z=new Float64Array(k);
     const count=inst<0?counts[4]:counts[1];
@@ -115,6 +128,9 @@ module.exports=function buildGrid(h,bytes){
       }
       for(let i=5*k,end=i+count*3;i<end;i+=3){
         const a=v[i],b=v[i+1],c=v[i+2];
+        // Retain the two lower road surfaces at the underpass. Let the
+        // common treads, pads and terrain overlap into the next level.
+        if(ground&&lower&&kind!==2&&Math.max(Z[a],Z[b],Z[c])>1600)continue;
         // The raised walk through 40A is a separate structural floor above the DTM.
         // Include the sloping tiles, six individual treads and courtyard flags only.
         if(passage&&(Math.max(Z[a],Z[b],Z[c])>2664||Math.min(Z[a],Z[b],Z[c])<2474||
@@ -147,8 +163,11 @@ module.exports=function buildGrid(h,bytes){
   // A bare floor underneath a closed roof is not a public walking surface.
   const reachable=new Uint8Array(n),queue=new Uint32Array(n);
   let end=0;
-  for(const [x,y] of h.road){
-    const i=Math.floor((x-x0)*res)+w*Math.floor((y-y0)*res);
+  for(const [x,y,z] of (h.bridge?h.road.concat(h.bridge):h.road)){
+    const a=Math.floor((x-x0)*res),b=Math.floor((y-y0)*res);
+    if(a<0||a>=w||b<0||b>=H)continue;
+    const i=a+w*b;
+    if(Math.abs(floor[i]-z*100)>26)continue;
     if(!occ[i]&&floor[i]!==invalid&&!reachable[i]){reachable[i]=1;queue[end++]=i}
   }
   function visit(i,z){
@@ -169,7 +188,7 @@ module.exports=function buildGrid(h,bytes){
       floor[k]=invalid;sealed++;
     }
   }
-  console.log({reachable:end,sealed});
+  console.log({res,lower,reachable:end,sealed});
   let occupied=0,grounded=0;
   for(let i=0;i<n;i++){
     if(occ[i])occupied++;

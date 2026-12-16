@@ -288,6 +288,68 @@ def bow(x,sign,h):
     face([(xx,.471,.269),(xx,1.064,.269),(xx,1.064,2.72),(xx,.471,2.72)],GLASS)
     for z in (.172,2.77):box(xx,.764,z,.052,.62,.17,DARK)
 
+def souffle(x,y,z,r):
+    cream=t.M('FFF1C7');honey=t.M('D49B54')
+    cyl(x,y,z+.017,r*1.31,.034,MILK,16)
+    for j in (0,1):
+        k=z+.039+j*.101
+        cyl(x,y,k+.044,r,.089,t.M('F2C686'),16,r*.94)
+        cyl(x,y,k+.093,r*.955,.009,honey,16)
+    sphere(x+r*.161,y,z+.26,r*.61,r*.63,.044,cream,11,6)
+    for j in (-1,1):
+        sphere(x+j*r*.17,y-.037,z+.315+j*.006,.026,.033,.033,t.M('A9493E'),8,5)
+    sphere(x,y-.069,z+.297,.021,.029,.025,t.M('564255'),8,4)
+
+def pancake_blade(x,h):
+    # Double-sided projecting bracket, clear of the stair-head return.
+    ink=t.M('22201E'); edge=t.M('E4B260','metal')
+    with frame(x,-.264,h):
+        for z in (.247,-.247):
+            box(0,.026,z,.101,.078,.165,DARK)
+            beam((0,0,z),(0,-.386,z),.019,t.IRON,8)
+        box(0,-.623,0,.109,.793,.768,ink)
+        for j in (-1,1):
+            with frame(.056*j,-.623,0,j*pi/2):
+                for s in (-1,1):
+                    box(s*.363,-.002,0,.008,.007,.711,edge)
+                    box(0,-.002,s*.355,.731,.007,.009,edge)
+                # Foreshortened stack with a butter curl and syrup on top.
+                for k in range(3):
+                    z=-.058+.076*k
+                    sphere(0,-.004,z,.194,.013,.068,edge,17,5)
+                    sphere(0,-.013,z+.012,.177,.012,.052,ink,17,5)
+                sphere(-.038,-.022,.162,.062,.009,.026,edge,9,5)
+                box(.111,-.028,.071,.018,.008,.092,edge)
+                label('Fluffy Fluffy',0,-.014,-.225,.107,MILK,font='Roman',max_width=.644)
+
+def souffle_window(w,h):
+    # Poster sheets behind the glass, a plated display and an interior
+    # pendant cluster. All units sit in the local 8 Park Street frame.
+    biscuit=t.M('E9C67F')
+    for j,(u,z) in enumerate([(.393,1.448),(.865,1.373)]):
+        x=w*u
+        box(x,-.065,z,.678,.018,.929,t.IVORY)
+        box(x,-.076,z,.646,.009,.897,biscuit if j==0 else t.M('F1DCB1'))
+        label('Fluffy Fluffy',x,-.087,z+.336,.089,DARK,font='Roman')
+        for k in range(3):
+            sphere(x,-.089,z-.072+.058*k,.183,.012,.068,t.M('C18143'),14,5)
+            sphere(x,-.096,z-.059+.058*k,.18,.012,.055,t.M('F4C784'),14,5)
+        sphere(x,-.101,z+.119,.103,.016,.047,MILK,11,5)
+        sphere(x-.031,-.116,z+.178,.041,.008,.04,t.M('A64638'),8,4)
+        for k in range(3):box(x,-.091,z-.251-k*.044,.421-.059*k,.008,.012,DARK)
+    x=w*.621
+    box(x,.429,.484,2.113,.513,.479,t.M('D3C1A5'))
+    box(x,.428,.754,2.186,.523,.066,MILK)
+    for k in range(4):souffle(x+(k-1.5)*.469,.348,.793,.158)
+    for k in (-1,0,1):
+        y=.521+.093*k*k
+        X=x+.319*k
+        z=2.461+k*.162
+        cyl(X,y,(z+h-.167)*.5,.005,h-.167-z,t.IRON,6)
+        cyl(X,y,z,.044,.09,t.BRASS,9)
+        sphere(X,y,z-.149,.122,.122,.123,WARM,12,7)
+    pancake_blade(w-.617,h-.72)
+
 def shop(i,w,b,r):
     shade=t.M('383F44');red=t.M('BB2832')
     m,word,size,typ,clr={EIGHT:(DARK,'FLUFFY FLUFFY',.367,'Light',MILK),
@@ -329,9 +391,9 @@ def shop(i,w,b,r):
     if i==EIGHT:
         pane(.157,w*.306,h,DARK,True,.19,1)
         pane(w*.308,w-.148,h,DARK,False,-.157,2)
-        label(word,w*.602,-.191,2.06,size,MILK,font=typ)
-        box(w*.861,-.223,2.743,1.337,.126,.862,DARK)
-        label('ff',w*.861,-.294,2.753,.641,MILK,font='Roman')
+        label(word,w*.5,-.267,b-.506,.508,MILK,font=typ,max_width=w*.76)
+        label('SOUFFLÉ PANCAKES',w*.618,-.187,1.704,.129,MILK,font='Light',max_width=1.343)
+        souffle_window(w,h)
     if i==WOOD:
         walnut=t.M('7A4E34')
         label('Est 1966',w*.772,-.26,b-.524,.209,DARK,font='Roman')
@@ -401,7 +463,11 @@ def replace(i,p,z,mini,h,r,occupied):
     with frame(X,Y,z,a):
         L=t.local_coords(p);w=L[1][0]
         prism(L,mini-z,-.12,t.KERB)
-        prism(cut(L,2.858),-.14,fs-.892,wall)
+        if i==EIGHT:
+            rear=cut(L,2.858)
+            inset=[(y,x) for x,y in cut([(y,x) for x,y in rear],w-1.421,True)]
+            prism(inset,-.14,fs-.892,wall)
+        else:prism(cut(L,2.858),-.14,fs-.892,wall)
         prism(L,fs-.892,h-.164,wall)
         prism(L,h-.164,h-.128,t.LEAD)
         front(i,w,z,r,wall)
@@ -414,7 +480,7 @@ def replace(i,p,z,mini,h,r,occupied):
             if i==EIGHT and j==1:
                 with frame(0,0,18.925-z):c.bridge_arcade(0,g,r)
             elif i==EIGHT and j==4:
-                with frame(0,0,18.925-z):c.bridge_arcade(3,g,r)
+                continue  # Party wall with 1 Frogmore
             elif g>1.6 and not occupied((x+u)*.5+.315*sin(b),(y+v)*.5-.315*cos(b),i):
                 dz=max(-6.57,min(0,ground((x+u)/2,(y+v)/2)-z))
                 box(g/2,-.039,(h+dz)/2,g,.091,h-dz,t.M('9E6950','brick'))

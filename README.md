@@ -1,39 +1,60 @@
 # Bristol / After the Rain
 
-**College Green → Park Street → Wills Memorial Building**
+**College Green → Park Street → Wills Memorial Building → Clifton Triangle & the University of Bristol**
 
-[中文介绍](README.zh-CN.md) · [Build from source](BUILD.md) · [Survey and terrain](DATA.md) · [Credits and reuse](NOTICE.md)
+[中文介绍](README.zh-CN.md) · [Download V2 T41q2](https://github.com/RyanLZ1234/Bristol-After-the-Rain/releases/tag/v2-t41q2) · [Build offline](BUILD.md) · [Scene checks](CHECKS.md) · [Data](DATA.md) · [Credits](NOTICE.md)
 
-![A wet Park Street climbing towards the Wills Memorial Building, with the portico of Masonic Hall on the left](gallery/park-street.jpg)
+![Park Street at Great George Street, looking uphill towards the Wills tower](gallery/park-street.jpg)
 
-Start beside the lawn at College Green. Follow the wet asphalt over the iron viaduct, turn into the passage at 40A or climb towards the tower. This is an evolving 3D study of Bristol, built in Blender and Python from the street outwards. All the views on this page come from one editable scene.
+Start at College Green after a shower. Cross the iron viaduct, climb past the shops on Park Street and look up at the Wills tower. At the top you can follow Queen’s Road to the arcades at Browns or turn uphill towards the university. The streets, buildings and hills in these views share one editable Blender scene.
 
-### Explore the street
+### Explore the model
 
-Choose **Releases** on the repository page and look for **v2-t39**.
+**[Download the Blender scene · 1.31 GB](https://github.com/RyanLZ1234/Bristol-After-the-Rain/releases/download/v2-t41q2/v2-t41q2.blend)** · [SHA-256](https://github.com/RyanLZ1234/Bristol-After-the-Rain/releases/download/v2-t41q2/SHA256SUMS.txt) · [Source at this release](https://github.com/RyanLZ1234/Bristol-After-the-Rain/tree/v2-t41q2)
 
-| To | Download | First step |
-| --- | --- | --- |
-| Walk in a browser | `Bristol-Walk-v2-t39.zip` | Extract the ZIP and open `After-the-Rain.html` in a desktop browser with hardware acceleration. |
-| Edit or render | `v2-t39.blend` | Open in Blender 5.3.1. Both the street and portrait scenes include their textures and typefaces. |
-| Build locally | This repository | Use [the offline build instructions](BUILD.md). |
+Open `v2-t41q2.blend` in Blender 5.3.1. The file contains its textures, overcast sky and fonts. The opening viewport uses solid shading. Choose **Z → Rendered** to see the wet stone and road surfaces, or **F12** to render a camera view.
 
-In the browser, drag to look around and use **W A S D** to move. **G** toggles flight, **Q / E** change height and **C** opens the camera list. Use **R** for Cycles stills and **M** for the map. In Blender, the first 100 frames are individual camera views. Frames 101–681 move roughly one metre at a time. Choose **View → Navigation → Walk Navigation** to leave the route.
+- Use **Numpad 0** for the active camera. Frames **1–100** select viewpoints. Try **2** for the cathedral, **3** for City Hall, **8** for Park Street and **11** for Wills.
+- Scrub **101–681** to travel about 580 m along the original route. Leave camera view before using **View → Navigation → Walk Navigation**. Move with **W A S D**, look with the mouse, use **Q / E** for height and the wheel for speed.
+- The [older browser walk](https://github.com/RyanLZ1234/Bristol-After-the-Rain/releases/tag/v2-t39) shows the T39 street only. The campus expansion is in the T41q2 Blender scene.
 
-| The street at College Green | Wills Memorial Building |
+| College Green | Wills Memorial Building |
 | --- | --- |
-| ![Red bus bay, shopfronts and Royal Mail pillar box](gallery/college-green.jpg) | ![Stone crown seen from above the university](gallery/wills.jpg) |
-| **Masonic Hall at the portico** | **The same corner from above** |
-| ![Entrance columns, arched cornice and the corner return](gallery/masonic-hall.jpg) | ![Patinated roof, skylights and rear wall](gallery/masonic-roof.jpg) |
-| **Behind the main street** | **The passage at 40A** |
-| ![Slate roof slopes, chimney stacks and rear plots](gallery/roofs.jpg) | ![Shop passage looking towards the courtyard](gallery/folk-house.jpg) |
+| ![College Green with wet road markings](gallery/college-green.jpg) | ![Wills tower and the Great Hall seen from the street](gallery/wills.jpg) |
 
-### What the model covers
+<details>
+<summary>More from Park Street · Masonic Hall, rooftops and the passage at 40A</summary>
 
-The route runs for about 580 m. OpenStreetMap supplies the plan geometry and Environment Agency LiDAR informs the terrain and roof heights. The scripts generate individual façades, shop windows, signs, roof fittings, stonework, street furniture and road markings. Material nodes control soot, water, repairs and reflections. The browser uses a simplified, offline WebGL export of the same city.
+| The circular portico | Copper roof and skylights |
+| --- | --- |
+| ![Masonic Hall at street level](gallery/masonic-hall.jpg) | ![Masonic Hall from above the bridge](gallery/masonic-roof.jpg) |
+| **The street from above** | **Folk House passage** |
+| ![Roofs on the way up Park Street](gallery/roofs.jpg) | ![The covered route into Folk House](gallery/folk-house.jpg) |
 
-The T39 snapshot has 5,141,440 stored mesh polygons, or 10,730,551 when shared meshes are counted at every placement. This pass focuses on the taxi bay, bus stop and traffic line on College Green. See [the three street-level camera checks](CHECKS.md).
+</details>
 
-This is a work in progress. Façades and street furniture combine observations from different dates. The crowd and traffic are static. Interiors, peripheral blocks, side-street navigation and the road markings farther uphill remain incomplete.
+### The university and Queen’s Road
 
-© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Contains Environment Agency information © Environment Agency copyright and/or database right 2022, [OGL v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Materials and sky by [Poly Haven](https://polyhaven.com/) under CC0. [Full credits and licensing notes](NOTICE.md).
+The newest work follows University Road past the School of Geographical Sciences and the former lecture theatre. Look for the changes in masonry across the gateway and the lantern over the hall. Farther north, the ground rises towards the entrance to Royal Fort.
+
+| University Road | The old lecture theatre |
+| --- | --- |
+| ![University Road looking uphill past the gate](gallery/university-road.jpg) | ![Pointed arches along the lecture theatre](gallery/lecture-theatre.jpg) |
+| **Roof lantern and connecting ranges** | **Royal Fort entrance** |
+| ![The lecture theatre roof from above](gallery/university-roofs.jpg) | ![The approach to Royal Fort Lodge](gallery/royal-fort.jpg) |
+
+![Browns on Queen’s Road with the Wills tower beyond](gallery/browns.jpg)
+
+Browns occupies the former museum and library. Its stairs rise from the pavement through a stone arcade to a recessed doorway. The terrace, carved capitals and intersecting roof slopes can be inspected from both sides.
+
+| Inside the arcade | Over the street corner |
+| --- | --- |
+| ![Carved capitals and the Browns sign](gallery/browns-porch.jpg) | ![Hipped roofs above Browns and its terrace](gallery/browns-roof.jpg) |
+
+### How it was built
+
+Python generates the Blender scene from prepared OpenStreetMap geometry and Environment Agency LiDAR, with individual façade studies, stone courses, weathering, kerbs and fitted paving. The saved model has **35,807,686 mesh polygons** counted once per mesh and **19,950 objects** in the street scene. See [what was tested](CHECKS.md) and [how to reproduce it](BUILD.md).
+
+This is an exterior study in progress. Traffic and people are static. Some rear elevations, roof details and outlying blocks are approximate. Shop displays have limited depth, and the scene combines observations made at different dates.
+
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Contains Environment Agency information © Environment Agency copyright and/or database right 2022, [OGL v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Textures and sky by [Poly Haven](https://polyhaven.com/) under CC0. [Credits and reuse](NOTICE.md).

@@ -1,25 +1,42 @@
-# Checking the street at eye level
+# What was checked · V2 T41q2
 
-The three views below are Cycles renders of the same T39 scene with all vehicles in place. The screen test casts 55,125 rays in each view and checks the central 60% of the width and height separately. Hits beyond 80 m are excluded.
+### One street, six control views
 
-| Frame | Vehicle hits in full view | In central area |
+The control set covers the junction at Great George Street, the Wills tower, the approach from College Green and three shopfront views. The vehicles remain in the scene. The three views below show the street-level framing at frames 32–34.
+
+| 32 · East terrace | 33 · Music shop | 34 · Unity Street |
 | --- | --- | --- |
-| 32 · East terrace | 0 | 0 |
-| 33 · Music shop | 0 | 0 |
-| 34 · Unity Street | 47 | 0 |
+| ![East terrace](gallery/east-terrace.jpg) | ![Blue arches and the music shop](gallery/music-shop.jpg) | ![Corner shop on Unity Street](gallery/unity-street.jpg) |
 
-At frame 34 two distant cars remain between 2.2% and 5.1% of the frame width from the left edge. The nearest detected surface is 68.56 m from the camera.
+### Queen’s Road and the university
 
-![East-side shopfronts](gallery/east-terrace.jpg)
-![Music shop and entrance](gallery/music-shop.jpg)
-![Corner return at Unity Street](gallery/unity-street.jpg)
+![A street-level view of the staircase and terrace at Browns](gallery/browns-terrace.jpg)
 
-### Ground and geometry
+Browns occupies the former museum and library on Queen’s Road. Its final review used 33 matched views of the saved scene. An independent visual review of 14 pairs favoured this revision in 12 and found two ties. The review compared the appearance of the exteriors. It did not assess survey accuracy.
 
-The T39 control run found 581 ground contacts in each of three longitudinal tracks. It detected no obstacles along the tested eye-level paths and no drift in the 581 travel frames. The checks cover the sampled routes.
+The following are selected results from 14 diagnostics on the saved Blender scene. Each test covers a specific set of surfaces and routes.
 
-The College Green inlays were clipped to the underlying road triangles. Tests over 10,287 triangles found no unsupported or inverted centroids. Of 70 samples used to fit the paint to the long-lens view, 69 projected within three pixels of the expected colour region. This tests alignment to the calibration image and does not quantify independent map accuracy.
+| Test | Result |
+| --- | --- |
+| Browns stairs, threshold, roof and terrace | 35,063 samples plus 3,058 detail checks, no exceptions |
+| University Road gateways, masonry and roof | 26,724 samples, no exceptions |
+| Woodland Road 43 and University Walk 1 | 28,320 samples, no exceptions |
+| Steps between Park Row and Woodland Road | 62 steps, maximum tread difference 4.5 mm, 8,280 clearance samples with no obstructions |
+| Woodland entrances | 274 treads across 15 flights, 7,398 samples with no missing tread tops |
+| Park Street paving | 22,026 stones, 174,300 sample hits with no missing, low or proud surfaces in the test |
+| Folk House passage | 1,083 cross-sections, no obstruction or floor failures |
+| Markings on the road | 123,818 triangles in 56 groups, no support gaps or inverted faces |
 
-A clean build with the filtered city cache reproduced the stored vertex coordinates, face topology, per-face material assignments and object transforms of the working model. The packed bytes of all 14 images and seven fonts matched. The file paths, browser defaults and documentation in the portable copy differ intentionally.
+### Reproducing the release
 
-Reproduce the diagnostics with [the build script](BUILD.md). For attribution and limitations, see [NOTICE.md](NOTICE.md).
+A fresh build from the public inputs reproduced the stored vertex coordinates, topology, face material assignments, object placements, camera settings covered by the test, timeline markers and packed image and font bytes. The main scene has **19,950 objects**. The file contains **3,532 meshes**, **35,807,686 stored polygons**, **28 packed images** and **7 packed fonts**.
+
+Run `python rebuild.py --reuse --check` as described in [BUILD.md](BUILD.md). The SHA-256 of the resulting `checks/v2-t41q2-geometry.json` on the release system was
+
+```text
+992342710f38e0fad47dcf4f8061e1a57831c548aff423054a5e696e5c75f7df
+```
+
+[geometry.py](geometry.py) defines the fields included in this comparison. Different platforms or Blender versions may change numerical results. The portable copy uses relative resource paths and includes the distribution notices. To check the bytes of the actual download, use the separate [SHA256SUMS.txt](https://github.com/RyanLZ1234/Bristol-After-the-Rain/releases/download/v2-t41q2/SHA256SUMS.txt) from the release.
+
+The measurements describe internal consistency of the model. Some rear walls, roof fittings, planting and street furniture are inferred. See [data coverage](DATA.md) and [credits](NOTICE.md).

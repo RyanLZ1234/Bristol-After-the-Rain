@@ -58,25 +58,37 @@ def stand(poles):
     bark=mat('Crown • rain-black bark','514642','bark')
     scar=mat('Crown • old saw cuts','908166','bark')
     poles=sorted(poles,key=lambda p:p[0]<-302)
-    for n,(x,y,z,ht,spread) in enumerate(poles):
+    for n,pole in enumerate(poles):
+        x,y,z,ht,spread,*mode=pole
+        plane=bool(mode)
+        clipped=plane and mode[0]=='pollard'
+        bark=mat('Great George / shedding plates','867E6B','bark.plane') if plane else mat('Crown • rain-black bark','514642','bark')
+        trunk=[]
         R=Random(4085+round(x*357)^round(y*261));U=R.uniform
-        key=(GROUP,'Green  /  %02d  •  limbs'%n)
+        key=(('Great George  |  London planes' if plane else GROUP),('Plane' if plane else 'Green')+'  /  %02d  •  limbs'%n)
         setgroup(*key)
         root=Vector((x,y,z-.083));stem=[root];thick=U(.161,.253)*ht/12
+        if clipped:thick=U(.216,.282)*ht/13
+        trunk.append(thick)
         for j in range(13):
             dz=(j+1)*ht*.061
             q=root+Z*dz+unit(1.242)*dz*.07+unit(U(0,tau))*U(.021,.11)
             k=thick*(1-.848*(j/12)**1.299)
-            beam(stem[-1],q,k*(1.532 if not j else 1.157),bark,13,k)
+            if plane:trunk.append(k)
+            else:beam(stem[-1],q,k*(1.532 if not j else 1.157),bark,13,k)
             stem.append(q)
             if j<3:
                 a=unit(U(0,tau))
                 beam(q-a*k*.39,q+a*k*1.028+Z*.143,.057,bark,8,.079)
                 beam(q+a*k+Z*.141,q+a*k*1.06+Z*.146,.069,scar)
-        for j in range(8):
+        if plane:
+            from plane_bark import bole
+            bole(stem,trunk,root,Random(n*2934+956),bark)
+        for j in range(0 if plane else 8):
             a=unit(2.39*j)
             beam(root+a*.705,root+Z*.404,.051,bark,7,thick*.68)
         def spray(p,angle,amt):
+            if plane and mode[0]=="sapling":amt*=.373
             k=R.randrange(7);orig,pivot=samples[k]
             ob=orig if not used[k] else bpy.data.objects.new('Green %02d   /   spray'%n,orig.data)
             if used[k]:coll(GROUP).objects.link(ob)
@@ -103,7 +115,18 @@ def stand(poles):
             f=j/19;az=2.39996*j+n*.71+U(-.268,.268)
             span=spread*U(.63,.933)*(1.-.472*f*f)
             h=ht*(.352+.587*f)+U(-.622,.573)
-            arm(3+round(9*f),az,span,h)
+            if plane and mode[0]=='sapling':
+                h=max(4.8,ht*(.57+.401*f)+U(-.389,.42))
+                arm(6+round(6*f),az,span*.778,h)
+            elif plane and mode[0]=='avenue':
+                h=max(7.28,ht*(.436+.479*f)+U(-.641,.737))
+                arm(4+round(8*f),az,span,h)
+            elif clipped:
+                h=max(9.66+U(-.361,.419),ht*(.528+.404*f)+U(-.673,.692))
+                # Raise the first load-bearing bough and leave a clear
+                # sight line at the footway, including the lower shoots.
+                arm(5+round(7*f),az,span,h)
+            else:arm(3+round(9*f),az,span,h)
         # One asymmetrical group on the edge of the green, above the pavement.
         if abs(x+128.066)<.03:
             for d,t,h in [(.475,6.216,7.947),(.771,6.233,7.308),(.942,6.785,9.49)]:

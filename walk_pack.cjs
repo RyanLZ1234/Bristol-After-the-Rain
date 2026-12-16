@@ -18,8 +18,15 @@ if(!args.includes('--cached')){
   store('city',bytes);
   const data=grid(h,bytes);
   store('nav',data);
+  require('./walk_district.cjs')(h,data);
   store('scene',Buffer.from(JSON.stringify(h)));
   console.timeEnd('pack');
+}
+if(args.includes('--routes')&&args.includes('--cached')){
+  const base=JSON.parse(fs.readFileSync(file('manifest.json'),'utf8'));
+  base.grid=JSON.parse(zlib.gunzipSync(fs.readFileSync(file('scene.gz')))).grid;
+  require('./walk_district.cjs')(base,zlib.gunzipSync(fs.readFileSync(file('nav.gz'))));
+  store('scene',Buffer.from(JSON.stringify(base)));
 }
 if(args.includes('--out')){
   const out=args[args.indexOf('--out')+1],home=path.dirname(out);
@@ -31,12 +38,21 @@ if(args.includes('--out')){
   const current=JSON.parse(zlib.gunzipSync(fs.readFileSync(file('scene.gz'))));
   const version=current.src.split('-').at(-1);
   const gallery={};
-  for(const k of [31,1,6,10,32,33,34,38,39,40,45,49,58,61,62,63,96,97,98,99]){
-    const pic='work/passes/'+version+'_'+('0'+k).slice(-2)+'.jpg';
+  for(const k of [31,1,4,6,8,9,10,11,12,16,32,33,34,37,38,39,40,45,49,58,61,62,63,96,97,98,99,108,109,110,111,112,113,114,115,116]){
+    const pic='work/passes/'+version+'_'+String(k).padStart(2,'0')+'.jpg';
     if(fs.existsSync(pic))gallery[k]=pic;
   }
-  const cover=gallery[31]||Object.values(gallery)[0];
-  emit(start.replaceAll('@@VERSION@@',version.toUpperCase()).replace('@@COVER@@',cover?'data:image/jpeg;base64,'+fs.readFileSync(cover).toString('base64'):''));
+  for(const [code,stem] of Object.entries(current.stills||{})){
+    for(const src of ['work/'+version,'work/preview'+version.slice(1)]){
+      const pic=path.join(src,stem+'.jpg');
+      if(fs.existsSync(pic)){gallery[code]=pic;break}
+    }
+  }
+  console.log('Cycle views',Object.keys(gallery).length);
+  const cover=gallery[31]||gallery[8]||Object.values(gallery)[0];
+  const hero=Object.keys(gallery).find(k=>gallery[k]===cover);
+  if(!hero)throw Error('Missing opening picture');
+  emit(start.replaceAll('@@VERSION@@',version.toUpperCase()).replace('@@HERO@@',hero).replace('@@COVER@@',cover?'data:image/jpeg;base64,'+fs.readFileSync(cover).toString('base64'):''));
   for(const [i,pic] of Object.entries(gallery)){
     if(pic!==cover)emit('<script type="application/octet-stream" data-still="'+i+'">'+fs.readFileSync(pic).toString('base64')+'</script>\n');
   }

@@ -62,7 +62,10 @@ def elevation(w,b,h,r,c,num):
     # Shallow blocks around recessed sashes, no continuous glass layer.
     count=3
     dx=(w-.516)/count
-    ww=min(1.194,dx*.557)
+    import park_sash
+    west=park_sash.WEST.get(num)
+    c=park_sash.front_wall(num,c,h)
+    ww=west[0] if west else min(1.194,dx*.557)
     for j in range(4):
         left=0 if j==0 else .258+(j-.5)*dx+ww*.5
         right=w if j==3 else .258+(j+.5)*dx-ww*.5
@@ -70,12 +73,18 @@ def elevation(w,b,h,r,c,num):
     for j in range(3):
         x=.258+(j+.5)*dx
         lev=[(b+.524,h-4.468),(h-3.318,h-1.481)]
-        if h-b<7.02:lev=[(b+.413,b+2.552),(h-3.047,h-1.42)]
+        if west:
+            _,z0,z1,a0,a1=west
+            lev=[(z0,z1),(h-a0,h-a1)]
+        elif num in (40,42,44,60,62,64):
+            lev=[(b+{40:.89,42:.681,44:.778,60:.787,62:.621,64:.748}[num],h-4.631),
+                 (h-3.39,h-1.592)]
+        elif h-b<7.02:lev=[(b+.413,b+2.552),(h-3.047,h-1.42)]
         for a,v in [(b,lev[0][0]),(lev[0][1],lev[1][0]),(lev[1][1],h)]:
             box(x,-.045,(a+v)/2,ww,.213,v-a,c)
         for k,(bot,top) in enumerate(lev):
             t.sash(x,bot,ww,top-bot,r,t.IVORY if num in (39,44) else t.WHITE,rows=1 if num==39 else 2 if num==40 else 3)
-            box(x,-.172,bot-.049,ww+.105,.211,.094,t.SOOT if num in (39,40) else t.SILL)
+            if west:continue
             # Five tight voussoirs across the flat head.
             y=top+.172
             for u in range(-2,3):
@@ -83,6 +92,9 @@ def elevation(w,b,h,r,c,num):
                 t.vpoly([(x+(u-.493)*l,top),(x+(u+.493)*l,top),(x+(u+.493)*l*1.264,y+.147),(x+(u-.493)*l*1.264,y+.147)],-.154,-.126,c if u else clay if num==41 else c)
     for u in (.105,w-.105):box(u,-.157,(h+b)*.5,.201,.103,h-b,c)
     railcap(w,h,c)
+    if num in (55,57,59,61,63,65):
+        import park_trade
+        park_trade.services(w,b,h,num)
     for v in (b-.014,b+.053,b+.084):box(w*.5,-.263,v,w,.448,.047,t.SOOT if v<b else clay)
     x=w-.147
     if num in (40,42,44,55,64):
@@ -90,7 +102,7 @@ def elevation(w,b,h,r,c,num):
             cyl(x,-.231,b+.556+k*.922,.018,.942,t.IRON,7)
             box(x,-.211,b+.134+k*.922,.09,.046,.026,t.LEAD)
     for u in (.169,w-.169):
-        if r.random()<.581:
+        if r.random()<.581 and num not in (61,63,55,57):
             box(u,-.247,b+.228,.244,.14,.181,t.IVORY)
             cyl(u,-.32,b+.228,.034,.049,t.SOOT,8)
 def skylight(x,y,z,w,d):
@@ -297,7 +309,8 @@ def replace(i,p,z,mini,h,r,occupied):
         setgroup('04 • Park Street | East','PS %d  /  %d + %d · shared upper floors'%(num,i,JOIN[i]))
     x,y=p[0];a=atan2(p[1][1]-y,p[1][0]-x);m=t.M(tint,'stone.parade' if kind=='stone' else kind)
     L=t.local_coords(p);w=L[1][0];fw=w
-    B={39:3.861,40:3.712,41:3.992,42:3.746}.get(num,3.942)
+    B={39:3.861,40:3.712,41:3.992,42:3.746,
+       55:4.5,57:5.063,59:4.834,61:4.822,63:3.94,65:4.39}.get(num,3.942)
     low=mini-z
     if num==40:fw=7.131
     if num==40:L2=[(0.,0),(fw,0),(6.973,11.18),(6.987,12.198),(.178,d)]
@@ -308,12 +321,13 @@ def replace(i,p,z,mini,h,r,occupied):
     with frame(x,y,z,a):
         prism(pback,low,B,m)
         prism(ch.cut(L,2.416,True),low,.038,t.SOOT)
-        box(w/2,-.084,-.344,w-.014,.412,1.025,t.M('685D52','stone'))
-        box(w/2,-.145,.145,w-.052,.362,.063,t.LEAD)
+        if num not in (61,63):
+            box(w/2,-.084,-.344,w-.014,.412,1.025,t.M('685D52','stone'))
+            box(w/2,-.145,.145,w-.052,.362,.063,t.LEAD)
         entrance={39:.699,40:.428,41:.779,42:.324,44:.473,46:.294,48:.368,50:.335,52:.689,
-                  54:.141,56:.856,58:.271,60:.358,62:.824,64:.196}.get(num,.689)
+                  54:.141,56:.856,58:.271,60:.358,62:.824,64:.196,61:.86,63:.326}.get(num,.689)
         delta=.186-(entrance-.5)*w*fall
-        if delta>.035:
+        if delta>.035 and num not in (61,63):
             n=max(1,ceil(delta/.163))
             for j in range(n):
                 top=.186-j*delta/n

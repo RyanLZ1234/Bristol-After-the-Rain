@@ -223,6 +223,7 @@ def _create(idx):
 def build():
     import canopy
     poles=[]
+    import george_lease as lease
     road=city['park']+city['college']
     records=[(x,y,t) for x,y,t in city['nodes'] if t.get('natural')=='tree']
     # Two trimmed yews by the museum forecourt, as seen in the elevation reference.
@@ -240,6 +241,7 @@ def build():
         if not (-882<x<406 and -495<y<524):continue
         d=min(hypot(x-X,y-Y) for X,Y,z in road)
         if (x,y) in canopy.PLOTS:
+            if lease.old_tree(x,y):continue
             hit=surface.ray_cast(Vector((x,y,106)),Vector((0,0,-1)),160)[0] if surface else None
             z=hit.z if hit is not None else ground(x,y)
             poles.append((x,y,z,*canopy.PLOTS[x,y]))
@@ -269,6 +271,11 @@ def build():
         if 'height' in t:
             parsed=re.match(r'^\s*(\d+\.?\d*)',t['height'])
             if parsed:h=max(2.2,min(23.05,float(parsed.group(1))))
+        # Consume the original seeded turns of the distant winter trees.
+        # The broad-leaved crowns now occupy their own cut-outs.
+        if lease.old_tree(x,y):
+            rng.uniform(0,tau);rng.uniform(.792,1.065);rng.uniform(.806,1.088)
+            continue
         if idx not in source:
             key=(_GROUP,'Winter crown  /  %02d'%idx)
             setgroup(*key)
@@ -299,7 +306,10 @@ def build():
         obj['OSM taxon']=t.get('taxon',t.get('species',tax))
     print('Planted',sum(cnt),cnt,flush=True)
     if leafData:_fall(leafData,surface)
+    lease.plant(poles,surface)
     canopy.stand(poles)
+    import north_gardens
+    north_gardens.trees(source)
 
 
 def _floor_mesh():
@@ -315,7 +325,7 @@ def _floor_mesh():
     for key in ['grass','college','paving','concrete']:
         if key+'V' not in data:continue
         vs=data[key+'V'];fs=data[key+'F']
-        select=(vs[:,0]>-521)&(vs[:,0]<137)&(vs[:,1]<295)&(vs[:,1]>-352)
+        select=(vs[:,0]>-579)&(vs[:,0]<137)&(vs[:,1]<295)&(vs[:,1]>-352)
         sel=fs[select[fs].all(axis=1)]
         ids,idx=np.unique(sel,return_inverse=True)
         F.extend((idx.reshape(-1,3)+len(V)).tolist());V.extend(vs[ids].tolist())

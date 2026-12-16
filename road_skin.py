@@ -14,9 +14,9 @@ from road_section import world,local,route
 import parkbed
 
 # Distinct levels allow the base course to show through gaps in the paint.
-COURSE=.00150
-FILM=.00390
-STUD=.00720
+COURSE=.00071
+FILM=.00163
+STUD=.00524
 GRID=3.25
 def signed(a,b,c):
     return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -160,6 +160,10 @@ class Inlay:
         self.v=[];self.f=[];self.m=[];self.edge=[]
         self.actual=Counter();self.planned=Counter()
     def print(self,xy,z,material,lift):
+        # Remove the full grate seat from markings and coloured courses.
+        from road_sump import clear_seats
+        for piece in clear_seats(xy):self._print(piece,z,material,lift)
+    def _print(self,xy,z,material,lift):
         # Convex source faces only. Signed edge coordinate survives clipping.
         area=abs(sum(signed(xy[0],a,b) for a,b in zip(xy[1:],xy[2:])))*.5
         if area<.00000008:return
@@ -234,3 +238,44 @@ class Inlay:
         obj['Surface method']='Per-triangle road clipping, positive indicates up'
         print('Inlay',self.name,len(self.f),[(name,round(self.actual[name],3),round(value-self.actual[name],3)) for name,value in self.planned.items()],flush=True)
         return obj
+
+
+class Joined(Inlay):
+    """Seat runs at one level. First stroke owns each lap, including T-joints.
+    Share joins between adjacent names on the same road. Keep the source
+    stencil's margin coordinate through every cut for chipped edge response.
+    """
+    def __init__(self,name,*,joins=None):
+        super().__init__(name)
+        self.joins=defaultdict(list) if joins is None else joins
+    def print(self,xy,z,material,lift):
+        if len(xy)<3:return
+        area2=sum(signed(xy[0],a,b) for a,b in zip(xy[1:],xy[2:]))
+        if abs(area2)<1.6e-7:return
+        if area2<0:xy=xy[::-1]
+        bounds=box2(xy)
+        x,y,u,v=bounds
+        grid=[self.joins[cell,lift] for cell in bins(bounds)]
+        seen=set();parts=[xy]
+        for bucket in grid:
+            for (a,b,c,d),level,planes in bucket:
+                if x>=c or y>=d or u<=a or v<=b or abs(z-level)>1.03:continue
+                if id(planes) in seen:continue
+                seen.add(id(planes));out=[]
+                for piece in parts:
+                    if any(all(A*p[0]+B*p[1]+C<=.000001 for p in piece) for A,B,C in planes):
+                        out.append(piece);continue
+                    for A,B,C in planes:
+                        rest=clip(piece,(-A,-B,-C))
+                        if len(rest)>2:out.append(rest)
+                        piece=clip(piece,(A,B,C))
+                        if len(piece)<3:break
+                parts=out
+                if not parts:return
+        cuts=[]
+        for p,q in zip(xy,xy[1:]+xy[:1]):
+            L=dist(p[:2],q[:2])
+            if L<1e-8:continue
+            cuts.append(((p[1]-q[1])/L,(q[0]-p[0])/L,(p[0]*q[1]-q[0]*p[1])/L))
+        for bucket in grid:bucket.append((bounds,z,cuts))
+        for piece in parts:super().print(piece,z,material,lift)

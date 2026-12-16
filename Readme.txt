@@ -1,8 +1,6 @@
-Bristol / After the Rain    ·    v2-t39    ·    Work in progress
-
 BRISTOL    /    AFTER THE RAIN
-College Green  ·  Park Street  ·  Wills Memorial Building
-布里斯托  /  雨过长街                                            2026.12
+College Green  ·  Park Street  ·  Wills Memorial Building  ·  Clifton Triangle  ·  University of Bristol
+布里斯托  /  雨过长街   ·   T41q2                                            2026.12
 
 自由漫游
 在 Blender 5.3 中打开工程，初始视角在 College Green 望向坡顶。默认显示简化的材质色，便于移动。
@@ -55,8 +53,12 @@ https://environment.data.gov.uk/dataset/9ba4d5ac-d596-445a-9056-dae3ddec0178
 Poly Haven CC0. Rob Tuytel, Dimitrios Savva and Greg Zaal.
 asphalt_02, concrete_floor_02, grey_plaster_03, large_sandstone_blocks, roof_slates_02,
 gravel_concrete_04 and kloofendal_overcast_puresky. https://polyhaven.com/
+T40 mineral surfaces. Poly Haven CC0.
+asphalt_01 by Charlotte Baglioni and Dario Barresi. concrete_moss and dirty_concrete by Rob Tuytel.
+lichen_rock by Rico Cilliers. rock_surface by Amal Kumar. See NOTICE.md for links.
+worn_asphalt by Amal Kumar. concrete_wall_005 by Dimitrios Savva and Dario Barresi.
 Fonts under the SIL Open Font License, see the seven *-OFL.txt text blocks.
 Workflow and typography reference    https://github.com/w1379/Edinburgh-Through-the-Lens
 Architecture and street study    Bristol City Council, Historic England, University of Bristol, Geograph,
-Wikimedia Commons and location photography. See NOTICE.md and DATA.md for origin and reuse notes.
+Wikimedia Commons and location photography. See NOTICE.md and DATA.md for attribution and reuse notes.
 The Bristol geometry is newly authored. No Google imagery, photographic facade cutouts or Edinburgh meshes are included.

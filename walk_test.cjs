@@ -114,9 +114,98 @@ if(h.campus){
     }
   }
 }
+if(h.bridge){
+  for(const d of [0,-.112,.112,-.154,.154]){
+    const line=h.bridge.map((q,i)=>routeAt(h.bridge,i,d));
+    const blockers=[],gaps=[];
+    let prev=null,max=0,slip=0,drift=0,stack=0;
+    for(const [i,[x,y,z]] of line.entries()){
+      const hit=nav.stand(x,y,.194,z);
+      if(!isFinite(hit)){
+        blockers.push([+(i*h.bridgeExtent/(line.length-1)).toFixed(2),x,y,z,nav.at(x,y,false,z)]);
+        continue;
+      }
+      if(prev!==null)max=Math.max(max,Math.abs(hit-prev));
+      prev=hit;slip=Math.max(slip,Math.abs(hit-z));
+      if(z<14&&nav.stand(x,y)-hit>4)stack++;
+    }
+    for(const travel of [line,[...line].reverse()]){
+      const p=travel[0].slice();p[2]=nav.stand(p[0],p[1],.194,p[2]);
+      for(const [j,[x,y,z]] of travel.entries()){
+        nav.move(p,x-p[0],y-p[1]);
+        const error=Math.hypot(x-p[0],y-p[1]);
+        drift=Math.max(drift,error);
+        if(error>.01||!Number.isFinite(p[2])||Math.abs(p[2]-z)>.25){gaps.push([j,x,y,z,p]);break}
+      }
+    }
+    console.log('Viaduct',d,'samples',line.length,'blocked',blockers.length,'stride',max.toFixed(3),'delta',slip.toFixed(3),'drift',drift.toFixed(3),'two valid elevations',stack);
+    if(blockers.length||max>.258||drift>.01||slip>.235||gaps.length||stack<85){
+      console.log(blockers.slice(0,2),gaps);bad++;
+    }
+  }
+}
+if(h.george){
+ for(const offset of [-.5,0,.5]){
+   let rejects=0,max=0;
+   for(const forward of [true,false]){
+    const start=forward?0:h.george.length-1;
+    let p;
+    for(let i=0;i<h.george.length;i++){
+      const [x,y,z]=routeAt(h.george,forward?i:start-i,offset);
+      const q=nav.stand(x,y,.194,z);
+      if(!isFinite(q)){rejects++;continue}
+      if(!p)p=[x,y,q];
+      nav.move(p,x-p[0],y-p[1]);
+      max=Math.max(max,Math.hypot(x-p[0],y-p[1],q-p[2]));
+    }
+   }
+   console.log('Great George Street',offset,'blocked',rejects,'drift',max.toFixed(4));
+   if(rejects||max>.01)bad++;
+ }
+ for(let k=117;k<143;k++){
+   let p=h.landings[k].slice(),start=p.slice(),d=h.cameras.find(c=>c[0]===k)[3];
+   for(let j=0;j<7;j++)nav.move(p,d[0]*.12,d[1]*.12);
+   if(Math.hypot(p[0]-start[0],p[1]-start[1])<.05){console.log('Cannot step forward at',k);bad++}
+ }
+}
+for(const [name,w] of Object.entries(h.walks||{})){
+  const path=w.path;
+  if(!path||path.length<3||Math.abs(path.length-1-10*w.extent)>1)throw Error('Broken path '+name);
+  for(const offset of [0,-.5,.5]){
+    const broken=[],clipped=[];
+    let dz=0,delta=0;
+    for(const forward of [true,false]){
+      let p;
+      for(let j=0;j<path.length;j++){
+        const i=forward?j:path.length-j-1;
+        const [x,y,z]=routeAt(path,i,offset),q=nav.stand(x,y,.194,z);
+        if(!Number.isFinite(q)){broken.push(i*.1);continue}
+        if(!p)p=[x,y,q];
+        dz=Math.max(dz,Math.abs(q-p[2]));
+        nav.move(p,x-p[0],y-p[1]);
+        const diff=Math.hypot(x-p[0],y-p[1],q-p[2]);
+        delta=Math.max(delta,diff);
+        if(diff>.01)clipped.push(i*.1);
+      }
+    }
+    console.log('Tour',name,w.extent,offset,'both directions',path.length*2,'blocked',broken.length,'drift',delta.toFixed(3),'max change',dz.toFixed(3));
+    if(broken.length||clipped.length||dz>.258){console.log(broken.slice(0,4),clipped.slice(0,4));bad++}
+  }
+  if(name==='triangle')for(const p of [path[0],path.at(-1)]){
+    if(Math.hypot(...p.map((v,i)=>v-h.road.at(-1)[i]))>.015)throw Error('Wills junction mismatch');
+  }
+  for(const id of w.ids)if(!h.cameras.find(v=>v[0]===id)||!h.landings[id])throw Error('Missing landing '+id);
+}
+for(const [key,pt] of Object.entries(h.landings||{})){
+  if(+key<146)continue;
+  let p=pt.slice(),d=h.cameras.find(c=>c[0]===+key)[3];
+  for(let j=0;j<7;j++)nav.move(p,d[0]*.12,d[1]*.12);
+  if(Math.hypot(p[0]-pt[0],p[1]-pt[1])<.05){console.log('Cannot step forward at',key);bad++}
+}
 const misses=[],shift=[],air=[];
 for(const [i,name,[x,y,z]] of h.cameras){
-  const base=nav.at(x,y,false),pos=nav.spawn(x,y);
+  const base=nav.at(x,y,false,z-1.65),pos=nav.spawn(x,y,4,.194,z-1.65);
+  if(((i>=108&&i<143)||i>=146)&&(!pos||pos[2]-z>1||z-pos[2]>4)){console.log('Wrong bookmark level',i,pos);bad++}
   if(!pos)misses.push(i);
   else if(Math.abs(z-base-1.65)>1.05)air.push(i);
   else if(Math.hypot(pos[0]-x,pos[1]-y)>.01)shift.push([i,+Math.hypot(pos[0]-x,pos[1]-y).toFixed(2)]);

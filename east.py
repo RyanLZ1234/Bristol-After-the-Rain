@@ -29,9 +29,15 @@ def build():
 def front(w,b,h,r,m,num):
     # The reveal is built up from solid side pieces and a sill, with the
     # glass recessed by 14 cm. An occasional half-lowered blind sits behind it.
+    import park_sash
+    m=park_sash.front_wall(num,m,h)
     d=w/3
     ww=1.111 if num!=38 else 1.061
-    for base,bottom,top,end in [(b,b+.654,7.165,7.848),(7.848,8.477,10.485,h)]:
+    lights=[(b,b+.654,7.165,7.848),(7.848,8.477,10.485,h)]
+    if num in (32,34):
+        lights=[(b,4.548 if num==32 else 4.815,6.736 if num==32 else 6.938,7.712),
+                (7.712,8.352 if num==32 else 8.441,10.169,h)]
+    for base,bottom,top,end in lights:
         for j in range(4):
             wid=(d-ww)*(.5 if j in (0,3) else 1)
             x=j*d+(wid/2 if j==0 else -wid/2 if j==3 else 0)
@@ -40,13 +46,14 @@ def front(w,b,h,r,m,num):
             x=(j+.5)*d
             for lo,hi in ((base,bottom),(top,end)):
                 box(x,-.064,(lo+hi)*.5,ww,.156,hi-lo,m)
-            t.sash(x,bottom,ww,top-bottom,r,t.WHITE,rows=1 if num in (36,38) else 3)
-            box(x,-.157,bottom-.073,ww+.191,.263,.113,t.SILL)
-            box(x,-.21,bottom-.009,ww+.269,.196,.049,t.LEAD)
-            # Restrained lintel and slate drip edge.
-            box(x,-.085,top+.103,ww+.32,.167,.201,t.TRIM if num in (30,32) else t.ASHLAR[1])
+            t.sash(x,bottom,ww,top-bottom,r,t.WHITE,rows=1 if num in (36,38) else 3,
+                   lower_lights=3 if num==32 and base==b else 2)
+            # Edges of the aperture are cut directly into the wall.
     for z,y,hh,depth,c in [(h-.193,-.122,.137,.224,m),(h-.095,-.163,.077,.327,t.SILL),(h-.032,-.186,.053,.392,t.SOOT)]:
         box(w/2,y,z,w,depth,hh,c)
+    if num in (32,34):
+        from park_trade import lower_east
+        lower_east(w,b,h,num)
     # Rainwater hopper, collars and short mitred bend at shop level.
     xx=.131
     for a,v in ((-.52,b-.373),(b-.373,b+.19),(b+.19,h-.521)):
@@ -198,12 +205,16 @@ def store(w,b,r,num,slope):
         label(str(num),doorx,-.224,sill+2.348+daylight*.47,.248,t.WHITE,font='Sans')
     a=doorx+.717 if doorleft else .343
     u=w-.288 if doorleft else doorx-.717
+    if num==32:a=2.464
     width=u-a
     x=(a+u)/2
     box(x,-.104,-.009,width,.469,1.092,c)
     box(x,-.153,.549,width,.598,.085,t.LEAD)
     box(x,-.137,2.519,width,.449,.081,c)
     t.panel(x,.014,(edge+2.519)/2,width,edge-2.519,t.GLAZES[2])
+    if num==32:
+        box(a+width*.5,-.288,edge-.416,width,.198,.123,c)
+        for j in range(1,12):box(a+width*j/12,-.267,edge-.201,.046,.107,.374,c)
     count=3 if num in (30,32,36) else 4
     for j in range(count+1):
         sx=a+width*j/count

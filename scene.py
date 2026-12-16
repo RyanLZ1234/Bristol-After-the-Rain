@@ -11,8 +11,8 @@ def setup():
  sc.unit_settings.system='METRIC';sc.unit_settings.length_unit='METERS'
  sc.render.engine='CYCLES'
  sc.cycles.samples=64;sc.cycles.preview_samples=12;sc.cycles.use_denoising=True;sc.cycles.use_preview_denoising=True
- sc.cycles.max_bounces=5;sc.cycles.diffuse_bounces=2;sc.cycles.glossy_bounces=3;sc.cycles.transparent_max_bounces=6
- sc.cycles.sample_clamp_indirect=4
+ sc.cycles.max_bounces=11;sc.cycles.diffuse_bounces=5;sc.cycles.glossy_bounces=5;sc.cycles.transparent_max_bounces=10
+ sc.cycles.sample_clamp_indirect=8;sc.cycles.filter_width=1.25
  sc.render.resolution_x=1920;sc.render.resolution_y=1100
  sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG'
  sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=.19
@@ -27,13 +27,23 @@ def setup():
  tc=nodes.new('ShaderNodeTexCoord');tc.location=(-600,220);mp=nodes.new('ShaderNodeMapping');mp.location=(-355,220);mp.inputs['Rotation'].default_value[2]=.87
  nt.links.new(tc.outputs['Generated'],mp.inputs['Vector']);nt.links.new(mp.outputs[0],img.inputs[0]);nt.links.new(img.outputs[0],bg.inputs[0]);nt.links.new(bg.outputs[0],out.inputs['Surface'])
  sun=bpy.data.lights.new('Pale break in cloud','SUN');sun.energy=.36;sun.angle=radians(27);sun.color=(1,.883,.747)
- o=bpy.data.objects.new('Filtered south-west sun',sun);coll('00  /  Optics').objects.link(o);o.rotation_euler=(radians(39),radians(-27),radians(-12))
+ o=bpy.data.objects.new('Filtered south-west sun',sun);sc.collection.objects.link(o);o.rotation_euler=(radians(39),radians(-27),radians(-12))
+ sc['Bristol drying']=.0
  return sc
 def xyz(k,d=0,z=0):
  p=city['park'] if k>=0 else city['college']
  j=min(len(p)-1,abs(int(k)));v=p[j];a=p[max(j-1,0)];b=p[min(j+1,len(p)-1)]
  t=atan2(b[1]-a[1],b[0]-a[0])+(0 if k>=0 else pi)
  return v[0]+sin(t)*d,v[1]-cos(t)*d,v[2]+z
+def route_xyz(k,d=0,z=0):
+ # The nominal OSM spine crosses the tip of the Queen's Road splitter.
+ # Ease the survey rig into the clear strip on its east side. Other
+ # assets retain their original centreline and the 1 m frame spacing.
+ def ease(x):
+  x=max(0.,min(1.,x))
+  return x*x*(3.-2.*x)
+ move=1.071*(ease((k-350)/13.)-ease((k-365)/12.5))
+ return xyz(k,d+move,z)
 def cameras(sc):
  import folk
  lenses=[
@@ -81,7 +91,7 @@ def cameras(sc):
  for k,(name,pos,tgt,lens) in enumerate([
     ('East  /  High sash windows',xyz(106,-4.12,1.89),xyz(119,9.3,4.97),26),
     ('Music  /  The blue arches',xyz(130,-3.88,1.72),xyz(133,9.52,3.88),25),
-    ('Unity  /  The corner',xyz(0,.36,1.77),xyz(11,9.45,5.94),22),
+    ('Unity  /  The corner',xyz(-28,-4.615,1.66),xyz(7,13.8873,6.0537),47.59),
     ('Roof survey  /  The rise',(-109,-238,111),(-248,-26,15),41),
     ('College  /  A new morning',xyz(-58,-3.73,1.83),xyz(-39,9.,6),26),
     ('Park Street  /  Looking north',xyz(110,-.57,2.34),xyz(176,4.21,10.24),28),
@@ -150,6 +160,7 @@ def cameras(sc):
     ('The Last Bookshop  /  The orange window',xyz(219,5.129,1.923),xyz(221,9.23,2.836),16.18)
     ],32):
   dat=bpy.data.cameras.new(name);dat.lens=lens;dat.clip_start=.06;dat.clip_end=8000;dat.passepartout_alpha=1
+  if k==34:dat.shift_y=.0596
   cam=bpy.data.objects.new('%02d   '%k+name,dat);coll('00  /  Optics').objects.link(cam)
   cam.location=pos;cam.rotation_euler=(Vector(tgt)-Vector(pos)).to_track_quat('-Z','Y').to_euler()
   sc.timeline_markers.new(name,frame=k).camera=cam
@@ -158,7 +169,7 @@ def cameras(sc):
  cam=bpy.data.objects.new('101   Route   /   1 m per frame',dat);coll('00  /  Optics').objects.link(cam)
  cam.rotation_mode='QUATERNION'
  for i in range(-200,381):
-  a=Vector(xyz(i,0,1.76))
+  a=Vector(route_xyz(i,0,1.76))
   t=Vector(xyz(min(i+53,384),0,7.4))
   # Turn up the last section to read the tower.
   s=min(1.,max(0.,(i-239)/85));s=s*s*(3-2*s)
@@ -208,7 +219,7 @@ if __name__=='__main__':
  else:
   sc=setup();cameras(sc)
   from light import relight
-  relight(sc,'D')
+  relight(sc,'T40')
   start=time.time()
   if 'library_arch' in args[1].split(','):
    import library_arch, college
@@ -216,6 +227,17 @@ if __name__=='__main__':
   for name in args[1].split(','):
    print('BEGIN',name,int(time.time()-start),'s',flush=True)
    __import__(name).build()
+   flush()
+  if 'realm' in args[1].split(',') and 'details' in args[1].split(','):
+   # Set footway stones before taking the wall and shopfront contact rays.
+   import park_flags,wall_foot
+   park_flags.build()
+   wall_foot.build()
+  if 'context' in args[1].split(',') and 'realm' in args[1].split(','):
+   # Append new lettering after T40. The old font selections stay stable.
+   import north_city
+   print('BEGIN north_city',int(time.time()-start),'s',flush=True)
+   north_city.build()
    flush()
   signs()
   view(sc)
@@ -230,6 +252,8 @@ if __name__=='__main__':
   second=sc.copy()
   second.name='College Green   /   Portrait'
   second.use_fake_user=True
+  from light import portrait_light
+  portrait_light(sc,second)
   # Keep the city linked but give the second image gate its own render layer.
   # A shared compositor can silently render the 1920 x 1100 main scene.
   for effect in second.compositor_effects:

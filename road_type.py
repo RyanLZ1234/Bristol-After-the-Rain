@@ -71,6 +71,16 @@ glyphs['2']=[[(0,0),(0,.178),(.619,.546),(.713,.612),(.767,.689),(.775,.754),(.7
               (1,.716),(.986,.646),(.951,.569),(.859,.487),(.739,.417),(.28,.156),(1,.156),(1,0)]]
 widths=dict(A=.724,B=.628,D=.655,E=.59,F=.58,G=.704,H=.665,I=.151,K=.68,L=.549,
             N=.676,O=.719,P=.605,R=.64,S=.626,T=.623,U=.665,W=.919,X=.702,Y=.683)
+# Narrow kerbside lettering, including the solo motorcycle spaces.
+glyphs['M']=[[(0,0),(0,1),(.264,1),(.501,.353),(.736,1),(1,1),(1,0),(.832,0),
+              (.832,.75),(.59,.105),(.41,.105),(.168,.75),(.168,0)]]
+glyphs['C']=[[(.988,.769),(.905,.903),(.776,.975),(.612,1.004),(.437,1.002),
+              (.261,.952),(.124,.848),(.036,.698),(0,.506),(.034,.307),(.123,.153),
+              (.262,.047),(.434,.002),(.629,-.002),(.777,.028),(.91,.104),(1,.247),
+              (.81,.309),(.744,.221),(.652,.172),(.523,.153),(.403,.175),(.306,.233),
+              (.239,.348),(.211,.501),(.239,.652),(.302,.762),(.392,.821),(.495,.846),
+              (.62,.837),(.706,.808),(.767,.752),(.811,.694)]]
+widths.update(M=.801,C=.68)
 widths.update({'1':.32,'0':.59,'2':.595})
 
 @lru_cache(None)
@@ -125,3 +135,10 @@ def along(layer,text,s,d,side,width,height,material,spacing=.147,transform=smoot
         a=s-side*x
         return a,scale(d,a)+side*y
     stencil(layer,text,xy,width,height,material,spacing,transform)
+
+def across(layer,text,s,d,direction,width,height,material,spacing=.16):
+    """Words on a side road running across the route. +1 travels to the right."""
+    def xy(x,y):
+        t=d+direction*y
+        return scale(s,t)-direction*x,t
+    stencil(layer,text,xy,width,height,material,spacing,sd)

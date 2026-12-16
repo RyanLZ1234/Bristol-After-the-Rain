@@ -115,10 +115,30 @@ def land():
         data[a],data[b]=amend(data[a],data[b])
         from campus_grade import lower
         data[a],data[b]=lower(data[a],data[b])
-    return data
+    import bridge_grade,crossing_grade
+    import harris_grade,unity_grade
+    import road_sump,crossing_ramps,park_grade
+    data=unity_grade.ground(harris_grade.ground(crossing_grade.ground(bridge_grade.ground(data))))
+    import george_grade
+    data=george_grade.ground(park_grade.adjust(data,base_kerbs()))
+    # Attach northern ground after the bridge/steps have been graded.
+    import north_domain
+    import street_weld
+    data=street_weld.bed(data)
+    return north_domain.insert(crossing_ramps.reshape(road_sump.seated(data)))
+
+@lru_cache(None)
+def old_kerbs():
+    import park_grade
+    return park_grade.kerbs(base_kerbs())
 
 @lru_cache(None)
 def kerbs():
+    import george_grade
+    return george_grade.kerbs(old_kerbs())
+
+@lru_cache(None)
+def base_kerbs():
     seg=json.loads((ROOT/'kerbs.json').read_text('utf-8'))
     for k,points in enumerate(seg):
         if len(points)<2:continue
@@ -143,7 +163,10 @@ def kerbs():
         rebuilt.append(warp(S[-1]))
         verts=np.array(rebuilt);verts[:,:2]=verts[:,:2]@T+origin
         seg[k]=verts.tolist()
-    return seg
+    from crossing_grade import kerbs as lower_kerbs
+    import bridge_grade
+    import unity_grade
+    return unity_grade.kerbs(lower_kerbs(bridge_grade.kerbs(seg)))
 
 if __name__=='__main__':
     data=land()
@@ -151,10 +174,28 @@ if __name__=='__main__':
         def area(d,k):
             a,b,c=d[k+'V'][d[k+'F'],:2].astype('f8').transpose(1,0,2)
             return ((b-a)[:,0]*(c-a)[:,1]-(b-a)[:,1]*(c-a)[:,0]).sum()/2.
+        import north_domain as nd
         total=0.
-        for k in ('asphalt','paving','concrete','grass'):
+        # T41 replaces the whole hill and adds a northern strip. Use the
+        # independently specified plan boundary. The removed surfaces include
+        # overlapping lawn and water under Royal Fort's original pond.
+        target=sum((b-a)*(nd.Y_LIMIT-y) for a,b,y in nd.BANDS)
+        removed=0.
+        for k in ('asphalt','paving','concrete','grass','water'):
+            v=original[k+'V'];f=original[k+'F']
+            t=v[f,:2].astype('f8')
+            m=t.mean(axis=1)
+            sel=nd.mask(*m.T)
+            for p in t.transpose(1,0,2):
+                assert np.all(nd.mask(*(p*.999+m*.001).T)==sel),('Crossing triangle',k)
+            removed+=area({k+'V':v,k+'F':f[sel]},k)
+        # A regraded channel may trade area with the College Green apron.
+        # Count every surface on both bridge levels, including that apron.
+        for k in ('asphalt','paving','concrete','grass','water','college','underpass','underfoot','deck','deckside'):
             diff=area(data,k)-area(original,k);total+=diff
             print(k,len(data[k+'F']),round(diff,5))
         print('Net plan area change',total)
-        assert abs(total)<.021
+        error=total+removed-target
+        print('Northern plan',target,'removed',round(removed,4),'residual',round(error,5))
+        assert abs(error)<.021
         print('Kerb parts',len(kerbs()))

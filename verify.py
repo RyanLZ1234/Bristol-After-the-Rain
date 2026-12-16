@@ -3,7 +3,7 @@ from mathutils import Vector
 sys.path.insert(0,os.getcwd())
 import kit
 import context_guard
-from scene import xyz
+from scene import xyz,route_xyz
 s=bpy.context.scene;dg=bpy.context.evaluated_depsgraph_get()
 print('Saved data:',s.name,len(s.timeline_markers),len(s.objects),len(bpy.data.materials),'materials',len(bpy.data.meshes),'meshes',sum(len(m.polygons) for m in bpy.data.meshes),'polygons',sum(len(m.polygons)*m.users for m in bpy.data.meshes),'incl instances')
 print('font and image problems:',[(ob.name,ob.filepath) for ob in [*bpy.data.fonts,*bpy.data.images] if not ob.packed_file and ob.filepath and not ob.filepath.startswith('<')])
@@ -39,7 +39,7 @@ def ray(x,y,z,l,d=(0,0,-1)):
 for delta in [0,.5,-.5]:
  valid=0;blocked=[];ground=[];misc=collections.Counter()
  for i in range(-200,381):
-  x,y,z=xyz(i,delta)
+  x,y,z=route_xyz(i,delta)
   name,h=ray(x,y,z+1.67,2.8)
   if abs(h-z)>.22:blocked.append((i,name,round(h-z,2)))
   else:valid+=1;ground.append((i,h));misc[name]+=1
@@ -69,11 +69,11 @@ print('Saved viewport',[(a.spaces.active.region_3d.view_location[:],a.spaces.act
 track=next(m.camera for m in s.timeline_markers if m.frame==101)
 bad=[];drift=[];clearance=1e6;mins=1e6
 for k in range(-200,381):
- a=Vector(xyz(k,0,1.76))
+ a=Vector(route_xyz(k,0,1.76))
  s.frame_set(301+k)
  if s.camera!=track or (s.camera.matrix_world.translation-a).length>.02:drift.append((k,s.camera.name))
  if k>=380:break
- vec=Vector(xyz(k+1,0,1.76))-a
+ vec=Vector(route_xyz(k+1,0,1.76))-a
  for step in (0.,.5):
   for offset in (-.205,0,.205):
    origin=a+step*vec+offset*Vector((vec.y,-vec.x,0))

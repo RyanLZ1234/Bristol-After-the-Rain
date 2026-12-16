@@ -3,9 +3,17 @@ from kit import *
 # These parcels have custom geometry under terrace or wills. Consume their
 # seeded generic geometry in the same order, then discard it *before* the
 # scene-level flush. The sign queue survives a mesh flush and is separate.
-MODELED_CONTEXT={190054111,1266944362,277784373,277783072,656842957,186310131,
+import orchard,orchard_court
+MODELED_CONTEXT=orchard.IDS | orchard_court.IDS | {190054111,1266944362,277784373,277783072,656842957,186310131,
                  186310103,377768961,186310152,186310098,186310056,
-                 175420187,483814489}
+                 175420187,483814489,
+                 511355829,511355830,511355831,511355832,1308339941,1308339942,435067907,
+                 292008220,292008227,329050809,380874331,380874326,
+                 289453760,468150399,289453747}
+import north_domain
+import george_city
+from triangle_berkeley import GARAGE
+MODELED_CONTEXT=MODELED_CONTEXT | north_domain.plots() | george_city.IDS | GARAGE
 def build():
  R=random.Random(1511)
  excluded=set(map(int,open(os.path.join(base,'terrace_ids.txt'))))|{4309554,48937931,94482854,208691396,175488941,175488942,36990873,22751075,22751064,409874795,22751061}
@@ -64,7 +72,11 @@ def build():
    elif abs(area)>150:
     for j in range(2 if near else 1):
      box((j-.5)*W*.195,0,.05+rp*.17,min(4,W*.14),min(4,H*.24),.15+rp*.34,ro)
-  if not near and not mid and R.random()<.64:continue
+  if not near and not mid and R.random()<.64:
+   if i in MODELED_CONTEXT:
+    import kit
+    kit._blocks.pop(kit._current,None)
+   continue
   for w,a,b in edges:
    if w<1.54 or w>140:continue
    yaw=atan2(b[1]-a[1],b[0]-a[0])
@@ -117,13 +129,23 @@ def build():
    import kit,frogmore
    kit._blocks.pop(kit._current)
    frogmore.gable(pts if area>0 else pts[::-1])
-  if i in MODELED_CONTEXT:
+  if i in MODELED_CONTEXT or i==380874334:
    import kit
    key=kit._current
    assert key[0]=='05  /  Backstreets' and key[1].startswith(str(i)+'  '),key
    kit._blocks.pop(key,None)
    kit._text[:]=[row for row in kit._text if row[0]!=key]
+   if i==380874334:
+    import frogmore_front
+    frogmore_front.build()
   rec.append(i)
+ import frog_shops
+ frog_shops.build()
+ import unity_college
+ unity_college.build()
+ orchard.build()
+ orchard_court.build()
+ george_city.build()
  # Cabot Tower landmark on Brandon Hill
  setgroup('06  /  Bristol • 1.3 km','Cabot Tower  /  Brandon Hill')
  with frame(-567.7,-42.1,78.75,.65):

@@ -244,8 +244,14 @@ def letting(w,b,r,slope):
     ch.pane(.211,l-.115,h,SILVER,True,-.361)
     t.panel(l/2,-.376,1.522,l*.565,.874,t.GLAZES[2])
     box(l/2,-.436,b-.452,l,.122,.839,DUST)
-    box(l/2,-.626,b-.429,.718,.623,.666,t.M('183960'))
-    label('RENGEN',l/2,-.944,b-.431,.126,t.WHITE,font='Light')
+    for v in (-.695,-1.198):
+        beam((l*.5,v,b-.081),(l*.5,v,b+.132),.012,t.IRON,6)
+    beam((l*.5,-.098,b+.131),(l*.5,-1.391,b+.131),.019,t.IRON,7)
+    box(l*.5,-.96,b-.427,.107,.776,.713,CREAM)
+    for a0 in (-1,1):
+        with frame(l*.5+.058*a0,-.96,b-.423,a0*pi*.5):
+            label('RENGEN',0,-.006,.051,.119,BLUE,font='Light')
+            label('L E T T I N G S',0,-.006,-.095,.055,BLUE,font='Sans')
     label('RENGEN LETTINGS',w*.615,-.449,b-.463,.48,CREAM,font='Light',max_width=w*.659)
     ch.pane(l+.042,a,h,BLUE,y=-.182,knee=.489)
     ch.pane(a,d,h,BLUE,True,.121)
@@ -287,9 +293,21 @@ def special(w,b,num,r,slope):
 def supplement(w,b,num,r,slope):
     if num==30:storage(w,b,r,slope)
     elif num==32:
-        panel_door(.991,-.367,.228,.869,2.091,t.M('B12326'),True)
-        for j in range(17):
-            xx=1.673+j*.279
+        import footing
+        for q,(a,d,m) in enumerate(((.415,1.423,t.M('AA2529')),(1.453,2.457,t.M('242321')))):
+            u=(a+d)*.5
+            base=max(footing.here(v,-.461) for v in (a,d))+.027
+            box(u,-.114,(base+b-.872)*.5,d-a,.229,b-.872-base,t.INK)
+            box(u,-.203,base-.166,d-a,.628,.332,t.KERB)
+            box(u,-.345,base-.027,d-a,.407,.054,t.SILL)
+            panel_door(u,-.364,base,d-a-.149,2.104,m)
+            for v in (a+.035,d-.035):box(v,-.24,(base+b-.881)*.5,.073,.354,b-.881-base,m)
+            ht=b-.905-base-2.112
+            if ht>.02:
+                box(u,-.185,base+2.112+ht*.5,d-a-.078,.183,ht,t.GLAZES[3])
+                box(u,-.327,base+2.168,d-a,.101,.117,INK)
+        for j in range(13):
+            xx=2.584+j*.279
             cyl(xx,-.36,2.352,.019,.074,t.BRASS,6)
             sphere(xx,-.36,2.303,.035,.035,.045,CREAM,7,4)
     elif num==26:

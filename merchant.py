@@ -16,7 +16,7 @@ def paints():
     ug.paints()
     global stone,fire,edge,sand,lintel,windows,recess,grit,plate,shutter
     def m(t,c,k='trim'):return mat('MVB  /  '+t,c,k)
-    stone=m('Pennant and red rubble','965543','stone.rubble')
+    stone=m('Pennant and red rubble','875343','stone.rubble')
     fire=m('Terracotta surrounds','A66550')
     lintel=m('Deep red voussoirs','874137')
     sand=m('Sheltered sandstone','CAA887','stone.ashlar')
@@ -118,19 +118,36 @@ def stone_lower():
             box(u,-.158,b+.154,.931,.028,.236,ug.steel)
             box(u,-.167,b+1.921,.419,.048,.19,ug.green)
             label('Fire exit',u,-.195,b+1.918,.078,ug.white)
-        # Narrow external flight with a convex bottom tread.
-        h=(b-51.484)/8
-        for i in range(9):
-            front=-1.218-i*.287
-            path=[(.012,front),(.012,-.004),(w-.012,-.004),(w-.012,front)]
-            path+=[(x+(w*.5-.012)*cos(t),front-.351*sin(t)) for t in np.linspace(0,pi,15)[1:-1]]
-            prism(path,50.96,b-i*h,grit)
-            for p,q in run(path[3:]+path[:1]):beam((*p,b-i*h-.019),(*q,b-i*h-.019),.021,ug.white,5)
-        for u in (.149,w-.149):
-            for v,z in ((-.23,b),(-1.258,b),(-2.427,b-4*h),(-3.487,b-8*h)):
-                cyl(u,v,z+.423,.023,.966,ug.white,7)
-            beam((u,-.191,b+.89),(u,-1.258,b+.89),.029,ug.white)
-            beam((u,-1.258,b+.89),(u,-3.824,b+.89-8*h),.029,ug.white)
+        # The 2024 downhill view shows the steps flaring on both sides.
+        # Six risers, with the lowest return cut by the sloping footway.
+        # Top landings remain square against the existing fire doors.
+        h=.158
+        nosing=mat('MVB  /  aged nosing','D1D0C4','trim')
+        grey=mat('MVB  /  stair grit','898076','stone.tread')
+        brushed=mat('MVB  /  guard tube','D6D5CA','metal')
+        for i in range(7):
+            front=-.823-i*.291
+            half=w*.5+.092+i*.168
+            r=.48+.07*i
+            path=[(x-half,front),(x-half,-.143),(x-w*.5,-.004),(x+w*.5,-.004),(x+half,-.143),(x+half,front)]
+            path.extend((x+half*cos(t),front-r*sin(t)) for t in np.linspace(0,pi,39)[1:-1])
+            prism(path,50.942,b-i*h-.077,grey)
+            prism(path,b-i*h-.081,b-i*h,grit)
+            for p,q in run(path[5:]+path[:1]):
+                beam((*p,b-i*h-.027),(*q,b-i*h-.027),.018,nosing,6)
+        # Posts terminate in the tread or the curved plinth. The handrail
+        # turns down beyond the last riser. Keep clear of the door handles.
+        for sign in (-1,1):
+            path=[]
+            for j,y,delta in [(0,-.213,.0),(0,-1.038,.0),(2,-1.695,.137),(4,-2.361,.286),(5,-2.713,.38)]:
+                u=x+sign*(1.123+delta)
+                Z=b-j*h
+                cyl(u,y,Z+.401,.024,.995,brushed,10)
+                cyl(u,y,Z+.036,.071,.033,ug.steel,9)
+                path.append((u,y,Z+.897))
+            for a,c in run(path):beam(a,c,.03,brushed,10)
+            for p in path:sphere(*p,.033,.033,.033,brushed,9,5)
+            for a,c in run(path[1:]):beam((a[0],a[1],a[2]-.358),(c[0],c[1],c[2]-.358),.022,brushed,8)
 
 def strip(a,b,z0,z1,columns=2,step=1.128,y=-.066,slats=False):
     field(a,b,z0,z1,y,ug.shadow)

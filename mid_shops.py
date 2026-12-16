@@ -92,7 +92,7 @@ def shelf(r,x,y,z,w,num):
             box(u,y-.031,z+h/2+.026,.151,.237,h,c)
             t.panel(u,y-.153,z+h*.592,.12,.033,N)
             t.panel(u,y-.154,z+h*.325,.083,.015,W)
-def books(r,x,w,c,rows=3):
+def books(r,x,w,c,rows=3,display=None):
     for j in range(rows):
         z=.646+j*.35
         box(x,.332,z,w,.673,.061,c)
@@ -105,9 +105,14 @@ def books(r,x,w,c,rows=3):
             t.panel(u,.19,z+h*.86,w/n-.019,.021,W)
             if k%3==1:t.panel(u,.19,z+h*.375,w/n-.022,.013,t.BRASS)
         for u in (-w*.5,w*.5):box(x+u,.343,z+.194,.048,.575,.343,c)
-    for k in range(6):
-        u=x-w*.41+k*w*.163
-        with frame(u,.067,.871+rows*.35,0,0,-.185):
+    count=6 if display is None else display
+    if display is not None:
+        # The leaning display cards sit in a folded guide on the top shelf.
+        box(x,.276,.626+rows*.35,w+.068,.58,.044,c)
+        box(x,.033,.666+rows*.35,w+.046,.039,.057,c)
+    for k in range(count):
+        u=x-w*.41+k*w*.163 if display is None else x+w*((k+.5)/count-.5)
+        with frame(u,.067 if display is None else .111,(.871 if display is None else .889)+rows*.35,0,0,-.185):
             box(0,0,-.088,.247,.048,.318,r.choice(t.STOCK))
             for j in range(3):t.panel(0,-.028,-j*.041,.182,.012,WHITE)
 def streetcase(w,b,num,r):
@@ -116,6 +121,9 @@ def streetcase(w,b,num,r):
     h=sc.casing(w,b,join,fascia,.883)
     return h,join,fg,title,font
 def fit(w,b,num,r,fall):
+    if num in (61,63):
+        from park_trade import window_shop
+        return window_shop(w,b,num,r,fall)
     h,c,f,title,typ=streetcase(w,b,num,r)
     def legend(x,w,size=.554,y=-.449,z=b-.454):
         label(title,x,y,z,size,f,font=typ,max_width=w)
@@ -176,7 +184,8 @@ def fit(w,b,num,r,fall):
         legend(w*.5,w*.817,.591)
         opening(.187,1.393,h,c,1,[0])
         opening(1.433,w-.19,h,c,5,[2],.338,2.53)
-        canopy(w-.132,w*.5,h+.07,1.725,t.M('DC5524','fabric'),'Oriental Market      •      Bristol',W,.479)
+        # Folded in at the survey date. A narrow valance remains below the sign.
+        canopy(w-.215,w*.5,h+.107,.287,t.M('D13B23','fabric'),'Oriental Market      •      Bristol',W,.096)
         for j in range(5):
             for x in [2.488,5.547]:shelf(r,x,.414,.414+j*.338,1.754,52)
         box(w-.793,-.245,1.155,1.042,.42,1.641,t.IRON)
@@ -251,10 +260,5 @@ def fit(w,b,num,r,fall):
             canopy(w-.543,w/2,h+.024,.403,t.M('2F2E2F','fabric'),'REINA / BAR',W,.107)
         if num==57:rack(2.663,.349,N,1.713)
         if num==59:menu(1.219,-.231,1.927,'MENU');beer(.322,w-.378,r)
-        if num==61:
-            for j in range(2):
-                xx=1.604+j*3.395;t.arch(xx,-.223,2.042,.845,1.061,.054,N)
-                rack(xx,.341,N,1.531)
-        if num==63:books(r,2.566,3.869,N)
         if num==65:
             for j in range(21):box(w/2,-.222,.319+.107*j,w-.446,.043,.023,t.LEAD)

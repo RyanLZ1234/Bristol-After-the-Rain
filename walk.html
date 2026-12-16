@@ -66,6 +66,9 @@ input[type=range]{width:100%;display:block;margin:6px 0 4px;height:12px;accent-c
 #maparea{text-align:center}
 #places{position:absolute;right:23px;top:83px;bottom:130px;width:min(393px,calc(100vw - 46px));z-index:3;display:flex;flex-direction:column;padding:13px;background:#111d20f2}
 #search{border:1px solid var(--edge);border-radius:6px;background:#ffffff08;width:100%;padding:10px 13px;margin:2px 0 9px;user-select:text}
+#quick{display:flex;gap:4px;flex-wrap:wrap;margin:9px 0}
+#quick button{background:#294046;font-size:12px;color:#ebdeca;padding:5px 8px;height:auto;line-height:1.32}
+#quick button:hover{background:#436068}
 #menu{overflow:auto;scrollbar-color:#465758 transparent;flex:1}
 #menu button{display:flex;align-items:baseline;gap:12px;width:100%;text-align:left;font-size:13px;min-height:40px}
 #menu button[aria-current=true]{background:#ffbe671d}
@@ -120,7 +123,7 @@ dialog footer{font-size:11px;color:#a8b9b9;border-top:1px solid var(--edge);padd
 <button id="help" title="操作与来源 · ?" aria-label="操作帮助" class="icon">?</button>
 </nav>
 </div>
-<div id="places" class="glass" hidden><input type="search" id="search" placeholder="输入机位号或英文地点" aria-label="搜索机位"><div id="menu"></div></div>
+<div id="places" class="glass" hidden><input type="search" id="search" placeholder="输入机位号或英文地点" aria-label="搜索机位"><div id="quick" hidden></div><div id="menu"></div></div>
 <div id="touch">
 <button data-key="KeyQ">↓</button><button data-key="KeyW">▲</button><button data-key="KeyE">↑</button>
 <button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button>
@@ -139,16 +142,19 @@ dialog footer{font-size:11px;color:#a8b9b9;border-top:1px solid var(--edge);padd
 <nav id="mainLine"><button data-stop="0">Canons Road</button><button data-stop="121">College Green</button>
 <button data-stop="205">Park St</button><button data-stop="378">Great George St</button>
 <button data-stop="490">The Avenue</button><button data-stop="580">Wills</button></nav>
+<nav hidden id="bridgeLine"><button data-stop="0">City Hall</button><button data-stop="14.2">West Steps</button><button data-stop="25.2">Frog Lane</button><button data-stop="35.1">Underpass</button><button data-stop="47.6">Frogmore St</button><button data-stop="61.3">East Steps</button><button data-stop="78.2">Viaduct</button></nav>
+<nav hidden id="districtLine"></nav>
+<nav hidden id="georgeLine"><button data-stop="0">Park St</button><button data-stop="70">St George’s</button><button data-stop="155">Museum</button><button data-stop="188">Charlotte St S</button><button data-stop="238">Brandon Hill</button><button data-stop="270">Park gate</button></nav>
 <nav hidden id="campusLine"><button data-stop="0">Park Row</button><button data-stop="15.8">University Gate</button><button data-stop="25.3">Lower steps</button><button data-stop="47.4">Landing</button><button data-stop="73.4">MVB</button><button data-stop="94">Woodland Rd</button></nav>
 </div>
 <div id="maparea"><button id="map" title="展开地图 · M"><canvas width="322" height="322" id="radar" aria-label="导航小地图"></canvas></button><div id="metrics"></div></div>
 </div>
-<div class="glass" id="overview" hidden><canvas width="900" height="900" id="atlas"></canvas><p>正北向上　·　点击地面转移位置　·　M 收起地图</p></div>
+<div class="glass" id="overview" hidden><canvas width="1200" height="1200" id="atlas"></canvas><p>正北向上　·　点击转移　·　Shift 点击选桥下　·　M 收起地图</p></div>
 <div id="credit">@@VERSION@@　 /　 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>　 ·　 © Environment Agency 2022　 ·　 Poly Haven CC0</div>
 </section>
 <button id="reveal" class="glass" hidden>H　界面</button>
 <section id="intro">
-<img id="cover" alt="" src="@@COVER@@">
+<img id="cover" data-hero="@@HERO@@" alt="" src="@@COVER@@">
 <div id="loader"><div class="overline">Bristol　 /　 51°27′ N　 2°36′ W</div>
 <h1>After the <em>Rain</em></h1>
 <p>College Green　 /　 Park Street　 /　 Wills Memorial Building</p>
@@ -167,7 +173,10 @@ dialog footer{font-size:11px;color:#a8b9b9;border-top:1px solid var(--edge);padd
 <dt>W A S D</dt><dd>前后左右移动，按住 Shift 加速</dd>
 <dt>鼠标拖动　 /　 ← ↑</dt><dd>调整视线，滚轮调整焦距</dd>
 <dt>G　 /　 Q　E</dt><dd>切换步行与飞行，飞行时下降或升高</dd>
-<dt>N</dt><dd>切换主街和校园阶梯，水绿色为校园路线</dd>
+<dt>N　 /　 J</dt><dd>轮换自动路线，J 直达桥区或返回主街。</dd>
+<div id="districtHelp" hidden style="display:contents"><dt>1　至　5</dt><dd>主街、音乐厅、山坡住宅、大学地理系、Royal Fort 草坪</dd>
+<dt>6　至　9</dt><dd>Tyndall Avenue、Triangle、Wills、大学区俯视。</dd>
+<dt>Y　 /　 T</dt><dd>Y 走 Triangle 环线，T 走 Great George Street。再按一次返回主街。</dd></div>
 <dt>空格　 /　 B</dt><dd>沿当前路线漫步或暂停，B 反向</dd>
 <dt>C　 /　 [　]</dt><dd>按编号搜索或切换相邻机位</dd>
 <dt>M　 /　 Home　End</dt><dd>地图选点，跳到街道两端</dd>

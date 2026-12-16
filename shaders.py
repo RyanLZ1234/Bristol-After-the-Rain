@@ -181,7 +181,7 @@ class Surface:
         self.call(n,uv,cl,cr,cm,1.,m,.76,0.,w,h)
         return n.outputs[0],n.outputs[1]
 
-    def image(self,stem,channel,p,span=1):
+    def image(self,stem,channel,p,span=1,box_blend=None):
         path=os.path.join(MAPS,stem+'_'+channel+'.jpg')
         im=bpy.data.images.load(path,check_existing=True)
         cs='sRGB' if channel=='diff' else 'Non-Color'
@@ -192,6 +192,9 @@ class Surface:
         if span!=1:
             p=self.vec('MULTIPLY',p,1/span)
         n=self.node('TexImage',stem+' / '+channel,image=im,interpolation='Linear')
+        if box_blend is not None:
+            n.projection='BOX'
+            n.projection_blend=box_blend
         return self.call(n,p)
 
     def wash(self,col,im,mean,k):
@@ -214,12 +217,21 @@ def scanned(stem):
 
 def _wall(s,k):
     is_trim=k=='trim'
-    is_brick=k=='brick'
+    is_brick=k in ('brick','brick.harris','brick.school')
     is_render=k=='render'
-    light=k in ('stone.repointed','stone.parade','stone.ashlar','stone.leached','stone.soiled','stone.split','stone.vermiculated') or is_render
+    light=k in ('stone.repointed','stone.parade','stone.ashlar','stone.leached','stone.soiled','stone.split','stone.vermiculated','stone.pennant') or is_render
     col=s.tint
     p=s.p
-    if k in ('stone.split','stone.vermiculated'):
+    if k in ('stone.portland','stone.fry','stone.fry.north'):
+        # Course joints are geometry. Do not impose an ashlar grid over
+        # turned drums, moulded frames or radial arch stones.
+        light=True
+        chisels=s.noise((34.,34.,111.),4,.58,label='Limestone tooling')
+        bean=s.noise(16.5,4,.67,label='Fossil shell flecks')
+        pits=s.mask(bean,.639,.692,'Oolitic voids')
+        col=s.tone(col,s.gain(pits,0,1,1.,.71),s.gain(chisels,.272,.707,.86,1.07))
+        n=s.relief(s.add(s.mul(chisels,.6),s.mul(pits,-.81)),.45,.004,label='Dressed Portland stone')
+    elif k in ('stone.split','stone.vermiculated'):
         # Individual stones already have a modelled draft and a worn arris.
         # Keep the tooling in real units even on radial bays and plinths.
         uv=s.project(s.warp(p,24,.019,3,'Mason’s tool deflection'))
@@ -237,6 +249,18 @@ def _wall(s,k):
             lift=s.gain(frac,.309,.69,-.041,1)
             col=s.tone(col,s.gain(frac,.36,.62,.628,1.277))
             n=s.relief(lift,.671,.029,label='Riven faces')
+    elif k=='stone.pennant':
+        # Narrow, oblong Pennant courses at the viaduct, with patches of
+        # failed pointing. The capitals and arch stones are separate solids.
+        uv=s.project(s.warp(p,7,.035,5,'Drift of coursed Pennant'))
+        unit,joint=s.block(uv,.384,.158,.012,(.671,.638,.602),(1.24,1.239,1.27),.45,'Rough beds')
+        grain=s.noise(27,5,.71,uv,'Broken stone face')
+        chips=s.noise((9.1,25.7,2.1),4,.679,uv,'Flakes along the bedding')
+        mortar=s.mask(s.add(joint,s.mul(grain,.218)),.27,.81)
+        col=s.tone(col,unit,s.gain(grain,.278,.675,.55,1.39),s.gain(chips,.294,.661,.759,1.14))
+        col=s.mix(mortar,col,s.tone(s.tint,(.536,.582,.548)),'Dark lime joints')
+        n=s.relief(s.add(s.mul(mortar,-.727),s.mul(grain,.463),s.mul(chips,.55)),.977,.027,label='Eroded beds')
+        n=s.relief(s.noise(72,3,.656),.571,.0056,n,'Lifted laminations')
     elif k=='stone.rubble':
         # Irregular local red rubble. Mix worn faces and recessed pointing
         # before the shared, height-dependent weathering of the wall.
@@ -277,7 +301,17 @@ def _wall(s,k):
         n=s.relief(depth,.34 if light else .49,.018,label='Cut faces and recessed mortar')
     elif is_brick or k.startswith('stone'):
         uv=s.project(s.warp(p,8,.008 if is_brick else .016))
-        if is_brick:
+        if k=='brick.harris':
+            chips,joint=s.block(uv,.321,.059,.0033,(.568,.45,.361),(1.346,1.361,1.388),.92,'Thin pressed brick / wide stretchers')
+            col=s.mix(joint,s.tone(col,chips),'A19787','Pale flush joint')
+        elif k=='brick.school':
+            # Fine red facing brick. Give repaired joints a different
+            # hue without covering courses under every carved opening.
+            chips,joint=s.block(uv,.222,.0746,.0036,(.721,.662,.571),(1.161,1.186,1.202),.921,'Victorian red facings')
+            repair=s.mask(s.noise((.46,.46,.576),4,.56,uv),.587,.641,'Patches of new lime')
+            lime=s.mix(repair,'775844','AE9681')
+            col=s.mix(joint,s.tone(col,chips),lime,'Fine recessed pointing')
+        elif is_brick:
             chips,joint=s.block(uv,.225,.075,.005,(.54,.42,.35),(1.46,1.32,1.21),1,'Fired clay • 215 × 65 mm')
             col=s.mix(joint,s.tone(col,chips),'918471','Lime pointing')
         else:
@@ -288,14 +322,14 @@ def _wall(s,k):
         n=s.relief(h,.62,.009,label='Recessed beds and perps')
     else:
         n=None
-    if k in ('render','trim','brick'):
-        stone='grey_plaster_03' if k=='render' else 'gravel_concrete_04'
+    if k in ('render','trim','brick','brick.harris','brick.school'):
+        stone='grey_plaster_03' if is_render else 'gravel_concrete_04'
         if scanned(stone):
-            coord=s.project(p)
-            span=2.83 if k=='render' else 1.54
-            strength=.30 if is_render else (.39 if is_trim else .48)
+            coord=s.project(s.warp(p,.381,.482,4)) if is_render else s.project(p)
+            span=2.83 if is_render else 1.54
+            strength=.126 if is_render else (.39 if is_trim else .48)
             scan=s.image(stone,'diff',coord,span)
-            col=s.wash(col,scan,.274 if k=='render' else .173,strength)
+            col=s.wash(col,scan,.274 if is_render else .173,strength)
             n=s.relief(s.image(stone,'disp',coord,span),.41,.006,n,'Sand and porosity')
     damp=s.noise(.39,5,.63,label='Deposited salts / damp')
     blot=s.noise(3.5,4,.67,label='Weathered patches')
@@ -307,7 +341,15 @@ def _wall(s,k):
     if is_render:
         patch=s.mask(s.add(s.mul(blot,.55),s.mul(damp,.45)),.568,.588,'New and old render')
         col=s.mix(patch,col,s.tone(col,(.81,.77,.69)))
-    if light:
+    if k=='brick.harris':
+        # Pressed brick weathers by variation in the firing. Avoid black
+        # vertical streaks in the middle of otherwise sheltered fields.
+        col=s.tone(col,s.gain(blot,.32,.66,.926,1.063),s.gain(damp,.32,.66,.87,1.12))
+        drip=s.mul(drip,.193)
+    elif k=='brick.school':
+        col=s.tone(col,(.911,.838,.763),s.gain(blot,.32,.67,.916,1.081),s.gain(damp,.3,.66,.871,1.11))
+        drip=s.mul(drip,.47)
+    elif light:
         col=s.tone(col,s.gain(blot,.32,.66,.86,1.11),s.gain(damp,.32,.66,.83,1.15))
     elif is_trim:
         col=s.tone(col,s.gain(blot,.3,.68,.76,1.14),s.gain(damp,.32,.66,.81,1.11))
@@ -318,11 +360,8 @@ def _wall(s,k):
     datum=s.node('Attribute','Pavement elevation AOD',attribute_name='Bristol street level').outputs['Fac']
     level=s.call(s.node('SeparateXYZ','Absolute level',True),s.p,out=2)
     height=s.math('SUBTRACT',level,datum)
-    margin=s.add(height,s.mul(blot,.47),s.mul(damp,.89),s.mul(scour,.06))
-    band=s.gain(margin,.761,1.405,1,0,'Splash and rising damp')
-    crust=s.mul(s.mask(margin,.901,1.04),s.gain(margin,1.074,1.231,1,0),s.mask(scour,.46,.64),.43)
-    col=s.mix(band,col,s.tone(col,(.398,.448,.337)),'Wet base and moss on lower courses')
-    col=s.mix(crust,col,'B7AE97','Efflorescence at the evaporation front')
+    from mineral_finish import masonry
+    col,n,band=masonry(s,k,col,n,height,blot,damp,scour,run)
     if k in ('stone.soiled','stone.leached'):
         high=s.node('Attribute','Wall head',attribute_name='Bristol drip datum').outputs['Fac']
         depth=s.math('SUBTRACT',high,level)
@@ -341,7 +380,38 @@ def _wall(s,k):
         stain=s.mul(fall,s.gain(depth,0,.106,.861,1),s.gain(jet,.265,.676,.35,1.024),s.gain(scour,.27,.66,.617,1.),broad)
         col=s.mix(stain,col,s.tone(col,(.133,.151,.148)),'Runoff beneath coping')
         n=s.relief(jet,.27,.003,n)
-    if k.startswith('stone') and k not in ('stone.split','stone.vermiculated','stone.ashlar','stone.leached','stone.soiled','stone.rubble'):
+    if k in ('stone.fry','stone.fry.north'):
+        # Ochre salts spread upwards from the transom. The damp front
+        # follows the pore field, with no opaque polygons over the stone.
+        foot=64.323 if k=='stone.fry' else 71.29
+        reach=1.843 if k=='stone.fry' else .955
+        rise=s.math('SUBTRACT',level,foot)
+        streak=s.noise((7.19,7.19,.37),5,.579,label='Spandrel / vertical wash')
+        jet=s.noise((43.,43.,2.73),4,.589,label='Spandrel / capillaries')
+        soil=s.gain(streak,.33,.68,.04,.874)
+        low=s.gain(s.add(rise,s.mul(soil,-.631*reach),s.mul(jet,-.362)),
+                   -.217,.41*reach,1.,0.,'Bath stone / salt line')
+        stain=s.mul(s.gain(soil,0,1,.421,.923),s.gain(jet,.314,.688,.348,1.),low)
+        col=s.mix(stain,col,s.tone(col,(.297,.179,.109)),'Oxide / damp ledge')
+        n=s.relief(jet,.266,.003,n)
+    if k=='stone.portland':
+        smoke=s.noise((.89,.92,.54),5,.71,label='Sheltered black crust')
+        clean=s.noise((3.6,3.6,.283),6,.63,label='Narrow scoured tracks')
+        load=s.add(s.mul(smoke,.67),s.mul(blot,.18),s.mul(clean,.335),s.mul(scour,.107))
+        scratch=s.noise(24,4,.616,label='Broken crust / exposed grain')
+        load=s.add(load,s.mul(scratch,.188),s.mul(s.gain(height,.126,4.86,1.,0.),.052))
+        dirt=s.mask(load,.772,.878,'Uneven sulphation')
+        col=s.mix(dirt,col,s.tone(col,(.251,.235,.212)),'Gypsum darkened by soot')
+        edge=s.gain(height,.152,2.473,.821,0)
+        growth=s.mask(s.add(s.mul(clean,.66),s.mul(blot,.321),s.mul(damp,.145)),.56,.72)
+        col=s.mix(s.mul(edge,growth),col,s.tone(col,(.49,.574,.277)),'Biological staining at the foot')
+        col=s.mix(s.mul(s.mask(clean,.639,.703),.54),col,s.tone(s.tint,(1.,.978,.953)),'Rain-washed arrises')
+    if k=='stone.pennant':
+        stain=s.mask(s.add(s.mul(run,.64),s.mul(damp,.24),s.mul(blot,.195)),.553,.711)
+        col=s.mix(stain,col,s.tone(col,(.359,.398,.342)),'Cold seepage from iron deck')
+        alga=s.mul(s.gain(height,.014,1.16,.763,0),s.mask(blot,.413,.638))
+        col=s.mix(alga,col,s.tone(col,(.48,.63,.422)),'Green damp at paving')
+    if k.startswith('stone') and k not in ('stone.split','stone.vermiculated','stone.ashlar','stone.leached','stone.soiled','stone.rubble','stone.pennant','stone.portland'):
         # Locally inserted ashlar repairs, tied to gravity and returning around corners.
         uv=s.project(s.warp(s.p,12,.007))
         cell=s.vec('MULTIPLY',uv,(1/.664,1/.304,0))
@@ -407,6 +477,28 @@ def _viaduct(s,k):
     n=s.relief(s.add(s.mul(patch,-.521),s.mul(pits,.328),s.mul(rough,.17)),.647,.016,label='Damaged roughcast')
     s.base(col,s.gain(rough,.32,.67,.58,.92),normal=n)
 
+def _bedded(s,kind):
+    # The slate and joint pattern is already built. Shade only cleavage,
+    # salts, drainage and the different exposure of old and re-laid faces.
+    wash=s.noise(.547,4,.565,label='Slow damp patches across courses')
+    z=s.call(s.node('SeparateXYZ','',True),s.p,out=2)
+    # Up-slope in the plane of the face, crossed with a level course.
+    across=s.vec('CROSS_PRODUCT',s.geo['True Normal'],(0,0,1))
+    along=s.vec('DOT_PRODUCT',s.p,s.vec('NORMALIZE',across))
+    uv=s.call(s.node('CombineXYZ','',True),along,z,0.)
+    drip=s.noise((3.06,.38,1.),4,.61,p=uv,label='Flow down the pitch')
+    grain=s.noise((14.,17.,83.),3,.61,label='Split along bedding')
+    chips=s.noise(127.,2,.668)
+    damp=s.add(s.mul(wash,.613),s.mul(drip,.348),s.mul(grain,.134))
+    weather=s.mask(s.add(s.mul(wash,.44),s.mul(drip,.27),s.mul(grain,.361)),.608,.702,'Bloom along runs')
+    film=s.gain(damp,.36,.664,.044,.641)
+    col=s.tone(s.tint,s.gain(damp,.346,.73,1.43,.514),
+               s.gain(grain,.217,.774,.696,1.276),s.gain(s.island,.0,1.,.885,1.11))
+    col=s.mix(s.mul(weather,.58),col,'78724D')
+    n=s.relief(s.add(grain,s.mul(chips,.201)),.416,.004,label='Cleft face')
+    s.base(col,s.gain(damp,.36,.71,.594,.356),normal=n)
+    s.coat(film,.236,normal=n)
+
 def _roof(s):
     uv=s.project(s.warp(s.p,3,.009))
     grain=s.noise(41,2,.56)
@@ -431,107 +523,256 @@ def _roof(s):
 
 
 def _drainage(s):
-    # Transverse positions come from the nearest route tangent. This remains
-    # continuous across different red, filled, painted and bridge materials.
-    off=s.node('Attribute','Distance across the carriageway',attribute_name='Signed offset / m').outputs['Fac']
-    drift=s.noise(.235,3,.49,label='Wheel wander')
-    d=s.math('ABSOLUTE',s.add(off,s.mul(drift,.854),-.427))
-    tyre=s.math('ABSOLUTE',s.add(s.math('ABSOLUTE',s.add(d,-2.171)),-.771))
-    sweep=s.gain(tyre,.09,.41,1.,0.,'Water displaced in wheel tracks')
-    gutter=s.mul(s.mask(d,3.25,4.202),s.gain(d,4.66,5.14,1.,0.))
-    crown=s.gain(d,.23,1.081,1.,0.)
-    large=s.noise(.513,5,.61,label='Surface drainage')
-    macro=s.noise(2.47,4,.579,label='Film breaking into islands')
-    score=s.add(s.mul(large,.742),s.mul(macro,.258),s.mul(sweep,-.069),s.mul(gutter,.066),s.mul(crown,-.03))
-    wet=s.mask(score,.455,.588,'Pooling transition')
-    water=s.mask(score,.547,.579,'Puddles above the tar')
+    # Longitudinal wear and the side gutter belong to the actual street.
+    # The porosity mask lingers after the mirror at the surface disappears.
+    def attr(key):return s.node('Attribute',key,attribute_name=key).outputs['Fac']
+    off=attr('Signed offset / m')
+    low=attr('Drain / lower')
+    unity=attr('Drain / Unity')
+    drift=s.noise(.146,3,.62,label='Driver wander')
+    d=s.math('ABSOLUTE',s.add(off,s.mul(drift,.692),-.346))
+    one_way=attr('Drain / Orchard')
+    centre=s.add(2.02,s.mul(low,-1.957),s.mul(unity,-.38),s.mul(one_way,-1.581))
+    tyre=s.math('ABSOLUTE',s.add(s.math('ABSOLUTE',s.math('SUBTRACT',d,centre)),-.769))
+    sweep=s.gain(tyre,.062,.567,1.,0.,'Traffic lanes')
+    margin=s.add(d,s.mul(low,1.728),s.mul(unity,.46),s.mul(one_way,1.592))
+    gutter=s.mul(s.mask(margin,3.415,4.171),s.gain(margin,4.717,4.993,1.,0.))
+    crown=s.gain(d,.179,1.235,1.,0.)
+    # World-space directional chatter, attenuated at steep cambers.
+    ground=s.project(s.p,PARK)
+    along=s.noise((.387,5.361,1.),4,.56,ground,'Shear of passing tyres')
+    other=s.noise((5.33,.321,1.),3,.682,ground,'Side street traffic')
+    shear=s.mix(s.math('MAXIMUM',unity,low),along,other)
+    large=s.noise(.197,4,.562,label='Sheltered damp')
+    pools=s.noise(.822,3,.54,s.warp(s.p,2.61,.127,3),label='Local depressions')
+    macro=s.noise(3.912,3,.618,label='Capillary edges')
+    slope=s.vec('DOT_PRODUCT',s.geo['True Normal'],(0.,0.,1.))
+    level=s.mask(slope,.9967,.99976,'No sheet water on a steep grade')
+    # Water clings in chips beyond shrinking margins of a connected pool.
+    score=s.add(s.mul(large,.314),s.mul(pools,.406),s.mul(macro,.084),s.mul(shear,.196),
+                s.mul(sweep,-.042),s.mul(gutter,.090),s.mul(crown,-.019),s.mul(low,-.022))
+    wet=s.mask(s.add(s.mul(large,.521),s.mul(score,.479)),.259,.72,'Pores still damp')
+    water=s.mul(level,s.mask(score,.609,.661,'Surface tension / pool edge'))
+    # The linked portrait scene is a second meteorological observation.
+    # The same street geometry remains shared. No photoplate or per-camera
+    # material overrides are needed in either scene.
+    drying=s.node('Attribute','Hours after the shower',True,attribute_type='VIEW_LAYER',
+                  attribute_name='Bristol drying').outputs['Fac']
+    wet=s.mul(wet,s.gain(drying,0.,1.,1.,.069))
+    water=s.mul(water,s.gain(drying,0.,.8,1.,0.))
     return wet,water,macro,sweep
 
+def _ravelling(s):
+    """An exposed stone or fracture can pass through the traffic paint.
+    Drop Z deliberately, since the upper layer is above the binder."""
+    plan=s.project(s.p,(.911739,-.410767,0))
+    older=s.noise(.358,5,.591,plan,'Age of resurfacing')
+    seam=s.noise((.821,2.13,1.),4,.628,plan,'Areas of binder loss')
+    loose=s.noise(16.53,4,.679,plan,'Ravelled shoulders')
+    torn=s.noise(74.41,3,.627,plan,'Exposed gravel')
+    wear=s.add(s.mul(older,.357),s.mul(seam,.36),s.mul(loose,.211),s.mul(torn,.072))
+    raw=s.mask(wear,.504,.601,'Unsealed islands')
+    pit=s.mul(raw,s.mask(s.add(s.mul(torn,.584),s.mul(loose,.416)),.523,.648))
+    return raw,pit,plan
+
 def _asphalt(s,k='asphalt'):
+    import park_weather as rain
     wet,water,macro,sweep=_drainage(s)
+    region=k in ('asphalt','asphalt.refill')
+    if region:
+        hill=rain.surface(s)
+        weight=hill[0]
+        wet,water=rain.dryout(s,hill,wet,water)
+        sweep=s.mix(weight,sweep,hill[4])
     grain=s.noise(58,3,.62,label='Open aggregate')
     fines=s.noise(181,1,.56)
     # Repair cuts in the direction of traffic, spaced independently of the
     # mirror-like rain film. Only isolated cells receive replacement tarmac.
-    uv=s.project(s.warp(s.p,7,.053,3),PARK)
+    # Vary the position of saw cuts between adjacent runs of road works.
+    # Full lines of rectangular repairs across adjoining lanes look stamped.
+    uv=s.project(s.warp(s.warp(s.p,.365,.173,2),13,.062,3),PARK)
     cells=s.vec('MULTIPLY',uv,(.325,.584,0))
+    row=s.call(s.node('SeparateXYZ','Trench offsets',True),cells,out=1)
+    dx=s.mul(s.math('FLOOR',row),.618034)
+    cells=s.vec('ADD',cells,s.call(s.node('CombineXYZ','',True),dx,0,0))
     idx=s.vec('FLOOR',cells)
     sample=s.call(s.node('TexWhiteNoise','Utility works',True),idx)
-    patch=s.mask(sample,.915,.918)
+    patch=s.mask(sample,.941,.945)
+    if region:patch=s.mul(patch,s.gain(weight,0.,1.,1.,.017))
     dist=s.vec('ABSOLUTE',s.vec('SUBTRACT',s.vec('FRACTION',cells),.5))
     sides=s.node('SeparateXYZ','',True)
     _set(sides,0,dist)
     edge=s.math('MAXIMUM',sides.outputs[0],sides.outputs[1])
-    seams=s.mul(s.mask(edge,.473,.489),patch)
+    seams=s.mul(s.mask(edge,.486,.496),patch)
     # Most fractures are submerged or partly sealed. The near-black joint
     # width and individual chips stay independent of the water normal.
     torn=s.warp(s.p,2.1,.38,4)
     vn=s.node('TexVoronoi','Hairline frost splitting',feature='DISTANCE_TO_EDGE',voronoi_dimensions='2D')
     _set(vn,'Vector',torn)
     _set(vn,'Scale',.82)
-    crack=s.mul(s.gain(vn.outputs[0],.0008,.005,1,0),s.mask(macro,.486,.621))
+    brittle=s.noise(.546,5,.58,label='Older exposures and patches')
+    crack=s.mul(s.gain(vn.outputs[0],.0008,.0041,1,0),s.mask(macro,.452,.607),
+                s.mask(brittle,.436,.609))
     body=s.tint
-    if k in ('asphalt.red','asphalt.buff'):
+    if k in ('asphalt.red','asphalt.buff','asphalt.bus'):
         # Applied aggregate loses colour first on the wheel paths, then in
         # small isolated islands at the joint with the underlying macadam.
         edge=s.math('ABSOLUTE',s.node('Attribute','Laid edge',attribute_name='Paint margin').outputs['Fac'])
-        p=s.project(s.p,PARK if k=='asphalt.buff' else GREEN)
+        p=s.project(s.p,GREEN if k=='asphalt.red' else PARK)
         polish=s.noise((.48,4.2,1.1),4,.664,p,'Tyre pick-up')
         loss=s.add(s.mul(polish,.37),s.mul(grain,.37),s.mul(macro,.26),
                    s.mul(sweep,.064),s.mul(s.mask(edge,.926,.996),.09))
         loss=s.gain(loss,.512,.684,.029,.828)
+        if k=='asphalt.bus':
+            # Two exposed, lengthwise tracks where southbound buses dock.
+            # Signed paint margins run from -1 at the dashed line to +1 at
+            # the channel. Carry the scuff through all the clipped triangles.
+            attr=s.node('Attribute','Bus pad width',attribute_name='Paint margin').outputs['Fac']
+            wandering=s.noise((.264,1.68,.9),3,.582,p,'Tyre drift')
+            track=s.math('ABSOLUTE',s.add(attr,.022,s.mul(wandering,.22),-.11))
+            twin=s.math('ABSOLUTE',s.add(track,-.635))
+            pitting=s.noise((.932,13.,2.),3,.637,p,'Worn out resin')
+            tread=s.gain(twin,.031,.197,.81,.0,'Two bus wheel tracks')
+            loss=s.math('MAXIMUM',loss,s.mul(tread,s.gain(pitting,.319,.61,.11,1)))
         body=s.mix(loss,s.tint,'464547')
-    col=s.tone(body,s.gain(grain,.24,.72,.41,1.64),s.gain(fines,.25,.72,.57,1.45),s.gain(macro,.29,.7,.7,1.28))
-    col=s.tone(col,s.gain(patch,0,1,1,.64),s.gain(seams,0,1,1,.37),s.gain(crack,0,1,1,.21),s.gain(wet,0,1,.914,.43),s.gain(sweep,0,1,1,.827))
+    col=s.tone(body,s.gain(grain,.24,.72,.41,1.64),s.gain(fines,.25,.72,.57,1.45),s.gain(macro,.29,.7,.836,1.143))
+    col=s.tone(col,s.gain(patch,0,1,1,.75),s.gain(seams,0,1,1,.51),s.gain(crack,0,1,1,.24),s.gain(wet,0,1,1.21,.589),s.gain(sweep,0,1,1,.876))
     h=s.add(s.mul(grain,.57),s.mul(fines,.16),s.mul(seams,-.5),s.mul(crack,-.66))
     dry=s.gain(wet,0,1,.646,.319)
+    if scanned('asphalt_01'):
+        # Use intact asphalt as the field. Shift the coarse, lighter
+        # aggregate where a trench has been refilled along a different pass.
+        chart=s.project(s.warp(s.p,1.217,.129,3),(.428,.9038,0))
+        p=s.mix(patch,chart,s.vec('MULTIPLY',uv,.619))
+        fine=s.image('asphalt_01','diff',p,1.784)
+        chips=s.image('asphalt_01','disp',p,1.784)
+        col=s.mix(.952,col,s.tone(fine,(9.92,12.35,15.87)),op='MULTIPLY')
+        h=s.add(s.mul(h,.749),s.mul(chips,2.89))
     if scanned('asphalt_02'):
         axis=(-PARK[1],PARK[0],0)
-        st=s.project(s.warp(s.p,.43,.76,3),axis)
+        st=s.project(s.warp(s.p,.43,1.062,3),axis)
         st=s.vec('MULTIPLY',st,(.365,.325,1))
         photo=s.image('asphalt_02','diff',st)
         relief=s.image('asphalt_02','disp',st)
-        col=s.wash(col,photo,.119,.82)
-        h=s.add(s.mul(h,.57),s.mul(relief,.63))
+        # The original scan carries two conspicuous long splits. Restrict
+        # them to unrelated islands so they cannot tile down the whole hill.
+        old=s.mul(s.mask(s.add(brittle,s.mul(macro,.167)),.558,.731),
+                  s.gain(patch,0.,1.,1.,.055))
+        amount=s.gain(old,0.,1.,.053,.908)
+        col=s.wash(col,photo,.111,amount)
+        h=s.add(s.mul(h,.822),s.mul(relief,amount,.69))
         if os.path.isfile(os.path.join(MAPS,'asphalt_02_rough.jpg')):
             grain_map=s.image('asphalt_02','rough',st)
-            dry=s.mul(dry,s.gain(grain_map,.54,.92,.75,1.14))
-    normal=s.relief(macro,.25,.007,label='Fine road camber')
-    normal=s.relief(h,s.gain(water,0,1,.61,.02),.009,normal,'Aggregate under rain')
-    ripple=s.noise((19.,12.,1.5),3,.542,label='Ripples below the kerb')
-    reflected=s.relief(macro,.17,.006,label='Tremor in surface film')
-    reflected=s.relief(ripple,.144,.00135,reflected)
-    reflected=s.relief(grain,s.gain(water,0,1,.47,.002),.004,reflected)
-    s.base(col,dry,ior=1.42,normal=normal)
-    s.coat(s.gain(wet,0,1,.148,1),s.gain(s.add(s.mul(water,.52),s.mul(wet,.48)),0,1,.297,.042),normal=reflected)
+            dry=s.mul(dry,s.mix(amount,.966,s.gain(grain_map,.54,.92,.75,1.14)))
+    raw,pit,plan=_ravelling(s)
+    aged=s.mul(raw,s.gain(patch,0.,1.,1.,.221))
+    if scanned('worn_asphalt'):
+        gritUV=s.warp(s.warp(plan,.246,.724,3),2.354,.063,3)
+        loose=s.image('worn_asphalt','diff',gritUV,1.903)
+        pits=s.image('worn_asphalt','disp',gritUV,1.903)
+        replacement=s.tone(body,s.tone(loose,(17.825,25.151,35.73)),
+                           s.gain(wet,0,1,1.379,.816),s.gain(grain,.294,.726,.571,1.397))
+        col=s.mix(s.mul(aged,.858),col,replacement,'Stone where the binder is gone')
+        h=s.add(h,s.mul(aged,s.add(s.mul(pits,2.048),-1.633)))
+    col=s.tone(col,s.gain(aged,0.,1.,.936,1.252),s.gain(pit,0.,1.,1.,.248))
+    h=s.add(h,s.mul(pit,-.799))
+    # On raw tarmac the diffusely wet fraction is much larger than the
+    # sheet of standing water. Small stones continue to show through it.
+    grit=s.mask(s.add(s.mul(fines,.39),s.mul(grain,.61)),.582,.688)
+    col=s.mix(s.mul(grit,.19),col,'7E7D76','Pale chips and road grit')
+    tangent=s.project(s.p,PARK)
+    tort=s.noise((.312,3.597,1.),4,.669,tangent,'Wipe along traffic')
+    col=s.tone(col,s.gain(tort,.213,.742,.887,1.087),s.gain(water,0,1,1.,.736))
+    film=s.add(s.mul(wet,.993),s.mul(sweep,-.069),s.mul(macro,.076),s.mul(aged,-.321))
+    if k=='asphalt.refill':
+        # A utility trench is coarser, recedes at the sealed edges and
+        # dries more quickly along the crown. Follow the width of the cut.
+        edge=s.math('ABSOLUTE',s.node('Attribute','Width of reinstatement',attribute_name='Paint margin').outputs['Fac'])
+        seal=s.mask(s.add(edge,s.mul(grain,.062),s.mul(fines,.036)),.971,1.039)
+        knot=s.noise(37.21,4,.643,label='Cold-lay aggregate')
+        dark=s.gain(knot,.217,.429,.241,1.)
+        col=s.tone(col,dark,s.gain(seal,0,1,1.,.494),s.gain(knot,.381,.641,.862,1.273))
+        film=s.add(s.mul(film,.527),s.mul(seal,.326))
+        h=s.add(h,s.mul(seal,-.446),s.mul(knot,.512))
+    if region:
+        col,h,film=rain.finish(s,hill,k,col,h,film,wet,water,aged)
+    normal=s.relief(s.noise(.831,3,.556),.202,.008,label='Binder and ruts')
+    normal=s.relief(h,s.gain(water,0,1,.689,.136),.009,normal,'Aggregate')
+    n0=s.relief(s.noise(2.46,3,.529),.185,.0051,label='Clear water surface')
+    n0=s.relief(s.noise(38.9,2,.538),.092,.00062,n0,'Air movement')
+    n1=s.relief(h,.49,.0046,normal,'Reflections on damp stones')
+    # Clarity is reserved for the depressions, not the entire downhill road.
+    # Use one index-matched water coat, with the weaker substrate underneath.
+    if region:
+        n2=s.relief(s.noise((.47,2.718,1.),4,.641,hill[1]),.384,.0172,label='Deformation on the incline')
+        n2=s.relief(hill[7],.417,.00361,n2,'Rain on exposed stone')
+        n1=s.mix(weight,n1,n2)
+    refl=s.vec('NORMALIZE',s.mix(water,n1,n0))
+    color_rough=s.gain(dry,.211,.811,.422,.758)
+    s.base(col,color_rough,ior=1.438,normal=normal)
+    s.set('Specular IOR Level',.258)
+    strength=s.math('MAXIMUM',water,s.gain(film,.234,.732,.018,.813))
+    brdf=s.gain(film,.211,.777,.471,.207)
+    if region:
+        brdf=s.mix(weight,brdf,s.gain(film,.327,.985,.534,.136))
+        strength=s.mix(weight,strength,s.gain(film,.266,.856,.026,.921))
+    rough=s.mix(water,brdf,s.gain(grain,.24,.671,.058,.129))
+    s.coat(strength,rough,normal=refl)
 
+def _tar(s,k):
+    from park_weather import tar
+    tar(s,k)
 
 def _thermoplastic(s,k):
+    import park_weather as rain
     wet,water,macro,sweep=_drainage(s)
+    hill=rain.surface(s)
+    wet,water=rain.dryout(s,hill,wet,water)
     side=s.math('ABSOLUTE',s.node('Attribute','Paint edge',attribute_name='Paint margin').outputs['Fac'])
-    edge=s.mask(side,.723,1.,'Ragged edge')
+    edge=s.mask(side,.634,.949,'Ragged edge')
     grain=s.noise(119,2,.58,label='Glass bead grain')
     pit=s.noise(39.6,3,.623,label='Adhesion at the aggregate')
     patch=s.noise(3.9,4,.591,label='Worn patches')
-    threshold={'marking.chalk':.607,'marking.new':.648,'marking.ochre':.589,'marking.faded':.555}[k]
+    threshold={'marking.chalk':.607,'marking.new':.648,'marking.ochre':.589,'marking.faded':.555,'marking.primrose':.504,'marking.drive':.492}[k]
     mask=s.add(s.mul(grain,.19),s.mul(pit,.436),s.mul(patch,.296),s.mul(macro,.078),
-               s.mul(sweep,.034),s.mul(edge,.081))
+               s.mul(sweep,.034),s.mul(edge,.116),s.mul(s.noise(1.13,4,.671),.073),-.022)
+    if k in ('marking.primrose','marking.drive'):
+        broad=s.noise(.697,4,.623,label='Previous coats lost at driveways')
+        cross=s.node('Attribute','Across the carriageway',attribute_name='Signed offset / m').outputs['Fac']
+        along=s.node('Attribute','Downhill distance',attribute_name='Longitudinal / m').outputs['Fac']
+        weather=s.call(s.node('CombineXYZ','Position of an old stripe',True),cross,along,0.)
+        coat=s.noise((4.667,.613,1.),3,.631,weather,'Separate wear along double lines')
+        age=s.noise((.643,.219,1.),3,.561,weather,'Older and newer sections')
+        mask=s.add(mask,s.gain(broad,.387,.63,-.051,.034),s.mul(edge,.027),
+                   s.gain(coat,.36,.664,-.054,.044),s.gain(age,.368,.62,-.039,.056))
+        if k=='marking.drive':
+            # Near the carriageway the outer stripe is lost in patches
+            # between the tyre paths and at the carriage entrance. Short
+            # runs of paint laid at a different date survive between them.
+            track=s.noise((8.19,.962,1.),5,.62,weather,'Breaks in the second coat')
+            flake=s.noise(17.3,4,.636,label='Paint peeling from aggregate')
+            mask=s.add(mask,s.gain(track,.393,.589,-.067,.116),
+                       s.gain(flake,.32,.688,-.045,.034),s.mul(pit,-.159),.069)
+    raw,lost,_=_ravelling(s)
+    mask=s.add(mask,s.mul(raw,.051),s.mul(lost,.124),-.038 if k!='marking.new' else -.024)
+    mask,colour=rain.paint(s,hill,k,mask,s.tint)
     chip=s.mask(mask,threshold-.021,threshold+.051,'Chips and exposed stones')
-    binder=s.mix(chip,s.tint,'4B4843')
+    binder=s.mix(chip,colour,'4B4843')
     body=s.tone(binder,s.gain(wet,0,1,1.014,.727),s.gain(grain,.28,.72,.649,1.256),
                 s.gain(patch,.355,.662,1.01,.825))
     rough=s.gain(wet,0,1,.562,.311)
     normal=s.relief(s.add(s.mul(chip,-.635),s.mul(grain,.29),s.mul(edge,-.31)),
                       s.gain(water,0,1,.64,.075),.00315,label='Polymer lip')
     s.base(body,rough,ior=1.495,normal=normal)
-    s.coat(s.gain(wet,0,1,.162,1.),s.gain(water,0,1,.227,.059),
-           normal=s.relief(macro,.126,.005))
+    s.coat(s.gain(wet,0,1,.091,.564),s.gain(water,0,1,.279,.099),
+           normal=s.relief(macro,.082,.004,normal))
     # True interruptions in the film. Wet carriageway below stays continuous.
     through=s.mask(mask,threshold+.003,threshold+.046)
     transparent=s.call(s.node('BsdfTransparent','Tar visible below',True),1.)
     s.final=s.call(s.node('MixShader','Lost flakes'),through,s.final,transparent)
 
 def _paving(s,k):
+    unit=k=='foot.block'
     paving=k.startswith('paving')
     marking=k=='marking'
     col=s.tint
@@ -552,9 +793,11 @@ def _paving(s,k):
     elif scanned('concrete_floor_02'):
         st=s.project(s.warp(s.p,.53,.38),PARK if paving else None)
         scan=s.image('concrete_floor_02','diff',st,2.27)
-        col=s.wash(col,scan,.174,.51 if paving else .44)
+        col=s.wash(col,scan,.174,.19 if unit else .51 if paving else .44)
         n=s.relief(s.image('concrete_floor_02','disp',st,2.27),.48,.012,n)
-    col=s.tone(col,s.gain(stains,.3,.7,.71,1.23),s.gain(gravel,.28,.72,.65,1.26),s.gain(wet,0,1,1.06,.59))
+    if unit:
+        col=s.tone(col,s.gain(stains,.3,.7,.92,1.101),s.gain(gravel,.28,.72,.873,1.156),s.gain(wet,0,1,1.02,.77))
+    else:col=s.tone(col,s.gain(stains,.3,.7,.71,1.23),s.gain(gravel,.28,.72,.65,1.26),s.gain(wet,0,1,1.06,.59))
     n=s.relief(stains,.25,.006,n)
     n=s.relief(gravel,s.gain(wet,0,1,.43,.13),.0038,n)
     s.base(col,s.gain(wet,0,1,.65,.32),normal=n)
@@ -585,22 +828,35 @@ def _glazing(s,k):
         col=s.tone(s.tint,s.gain(depth,.21,.74,.24,1.23),s.gain(s.island,.1,.88,.64,1.23))
         col=s.mix(curtain,col,s.tone('554938',s.gain(drape,.3,.74,.23,1.54)))
         col=s.mix(blind,col,'655A47','Slatted blinds')
-        n=s.relief(s.noise(1.7,2),.15,.009,label='Rolled glass distortion')
-        s.base(col,wash,.22,1.535,n)
-        s.coat(.31,.078,1.53)
+        from street_glass import sash
+        sash(s,trails,col)
+    elif k=='sash.pane':
+        # Individual thin exterior pane, separate from the sliding timber leaf.
+        from street_glass import sheet
+        n,rough,r,mark=sheet(s,trails,False)
+        s.base((.949,.957,.964),rough,1.,1.526,n)
+        through=s.tone((.984,.979,.963),s.gain(mark,0,1,1.,.884))
+        clear=s.call(s.node('BsdfTransparent','Thin daylight pane'),through)
+        s.final=s.call(s.node('MixShader','Single glazed sash'),r,clear,s.final)
     elif k=='plate.glass':
-        # Four air/glass boundaries at a double-glazed shop window. With R
-        # the single-interface reflectance, adding successive parallel
-        # internal reflections gives 4R/(1+3R). No ray-displacing fake room.
-        # A parallel pane transmits a ray in its original direction.
-        wave=s.noise((1.71,1.71,.956),3,.534,label='Pressed glass / bow')
-        n=s.relief(wave,.165,.009,label='Glazier’s roll')
-        n=s.relief(trails,.116,.0014,n,'Film draining off shop windows')
-        s.base((.94,.967,.985),s.gain(trails,.19,.82,.024,.081),1.,1.52,n)
-        transparent=s.call(s.node('BsdfTransparent','Two panes / edge tint'),s.mix(.074,1.,s.tint))
-        R=s.call(s.node('Fresnel','Glass / air',True),1.52,n)
-        reflected=s.math('DIVIDE',s.mul(4.,R),s.add(1.,s.mul(3.,R)),label='Four surfaces')
-        s.final=s.call(s.node('MixShader','Window / double glazing'),reflected,transparent,s.final)
+        from street_glass import storefront
+        storefront(s,trails)
+    elif k=='shelter.glass':
+        # A real box has two interfaces. The transmitted ray stays parallel
+        # in this thin-pane approximation, so do not apply total internal
+        # reflection to the exit face as if the ray were inside the glass.
+        rain=s.noise((42,42,1.47),4,.571,label='Water drags on safety glass')
+        thin=s.mask(rain,.576,.713)
+        marks=s.mul(thin,s.mask(trails,.399,.65))
+        n=s.relief(s.noise((1.728,1.728,1.017),2),.093,.006,label='Bowed plate')
+        n=s.relief(marks,.151,.00048,n,'Residual droplets')
+        s.base((.902,.948,.995),s.gain(marks,0,1,.033,.116),1.,1.51,n)
+        dot=s.math('ABSOLUTE',s.call(s.node('VectorMath','View angle',True,operation='DOT_PRODUCT'),n,s.geo['Incoming'],out=1))
+        degree=s.gain(dot,0,1,1,0)
+        f=s.add(.0396,s.mul(.9604,s.math('POWER',degree,5.)))
+        pass_tint=s.mix(s.add(.032,s.mul(marks,.211)),1.,s.tint)
+        trans=s.call(s.node('BsdfTransparent','Laminated safety screen',True),pass_tint)
+        s.final=s.call(s.node('MixShader','Air / plate / air'),f,trans,s.final)
     elif k=='clear':
         # Single, thin shelter glazing. Give the shadow ray the tint too.
         s.base((.008,.011,.012),wash,.86,1.52)
@@ -702,7 +958,7 @@ def _runoff(s,k):
     s.final=s.call(s.node('MixShader','Absorptive stain',True),fac,tr,s.final)
 
 
-def runoff(panel,x,b,w,style):
+def runoff(panel,x,b,w,style,front=-.152):
     """Porous stone below a real projecting sill, expressed in façade space."""
     from random import Random
     import kit
@@ -721,7 +977,7 @@ def runoff(panel,x,b,w,style):
             width=rng.uniform(.023,.069) if j else rng.uniform(.037,.115)
             depth=rng.uniform(.103,.457) if j else rng.uniform(.158,.648)
             ax=lip-side*j*rng.uniform(.058,.117)
-            y=-.152-j*.0007
+            y=front-j*.0007
             m=jet if rng.random()<.79 else haze
             kit.face([(ax-width*.5,y,b-.058),(ax+rng.uniform(-.033,.033),y,b-depth-.072),(ax+width*.5,y,b-.056)],m)
 
@@ -771,18 +1027,45 @@ def _verdigris(s,k):
     s.base(col,s.gain(grain,.25,.77,.34,.63),s.gain(wear,0,1,.14,.76),normal=n)
     s.coat(s.gain(bloom,.25,.75,.055,.259),.216,normal=n)
 
+from mineral_finish import flags as _flags,stone as _granite,casting as _casting,mastic as _mastic
+from mineral_finish import compacted as _compacted,limewash as _limewash
+from windfall import material as _windfall
+from clay_roofs import material as _pantile
+from school_fabric import fabric as _dressed
+from plane_bark import material as _maple
+from george_stone import stone as _paty
+from park_lime import wall as _parade_wall
+from walk_masonry import wall as _walk,grit as _grit
+from oat_material import weather as _oat
 SURFACES = {
+    'roof.laid':_bedded,
+    'brick.oat':_oat,'brick.oat.face':_oat,'brick.oat.mortar':_oat,'stone.oat':_oat,
+    'road.grit':_grit,'brick.walk':_walk,'stone.walk':_walk,
+    'brick.tank':_walk,'stone.tank':_walk,'brick.ada':_walk,
+    'stone.shop':_parade_wall,'stone.renewal':_parade_wall,'render.park':_parade_wall,
+    'stone.fry':_wall,'stone.fry.north':_wall,
+    'stone.paty':_paty,'stone.rustic':_paty,
+    'bark.plane':_maple,
+    'brick.facing':_dressed,'stone.bed':_dressed,'stone.coping':_dressed,
+    'stone.bath':_dressed,'stone.tread':_dressed,
+    'windfall':_windfall,'gully.iron':_casting,'gully.seal':_mastic,'tile.clay':_pantile,
+    'foot.slab':_compacted,'foot.sand':_compacted,
+    'stone.kerb':_granite,'foot.channel':_flags,
     'marking.chalk':_thermoplastic,'marking.new':_thermoplastic,
     'marking.ochre':_thermoplastic,'marking.faded':_thermoplastic,
-    'asphalt.red':_asphalt,'asphalt.buff':_asphalt,
-    'stone.rubble':_wall,'stone.split':_wall,'stone.ashlar':_wall,'stone.vermiculated':_wall,'stone.soiled':_wall,'stone.leached':_wall,
+    'marking.primrose':_thermoplastic,'marking.drive':_thermoplastic,
+    'road.split':_tar,'road.seal':_tar,
+    'asphalt.red':_asphalt,'asphalt.buff':_asphalt,'asphalt.bus':_asphalt,
+    'stone.rubble':_wall,'stone.pennant':_wall,'stone.split':_wall,'stone.ashlar':_wall,'stone.vermiculated':_wall,'stone.soiled':_wall,'stone.leached':_wall,
     'flaking':_flaking,'render.viaduct':_viaduct,
     'verdigris':_verdigris,
-    'stone':_wall,'stone.repointed':_wall,'stone.parade':_wall,'trim':_wall,'brick':_wall,'render':_wall,
-    'slate':lambda s,k:_roof(s),'asphalt':lambda s,k:_asphalt(s),
-    'paving':_paving,'paving.green':_paving,'marking':_paving,'concrete':_paving,
-    'glass':_glazing,'window':_glazing,'busglass':_glazing,'clear':_glazing,'plate.glass':_glazing,
+    'stone':_wall,'stone.repointed':_wall,'stone.parade':_wall,'trim':_wall,'brick':_wall,'render':_wall,'render.wash':_limewash,
+    'brick.harris':_wall,'brick.school':_wall,'brick.lime':_limewash,'stone.portland':_wall,
+    'slate':lambda s,k:_roof(s),'asphalt':lambda s,k:_asphalt(s),'asphalt.refill':_asphalt,
+    'paving':_flags,'paving.green':_flags,'marking':_paving,'concrete':_flags,'foot.block':_flags,
+    'glass':_glazing,'window':_glazing,'busglass':_glazing,'clear':_glazing,'sash.pane':_glazing,'plate.glass':_glazing,'shelter.glass':_glazing,
     'paint':_metal,'chrome':_metal,'carpaint':_metal,'iron':_metal,'metal':_metal,'rust':_metal,
+    'iron.forged':_dressed,
     'grass':_plant,'soil':_plant,'bark':_plant,'leaf':_plant,
     'sootfall':_runoff,'mineral':_runoff,
     'water':_other,'glow':_other,'opal':_other,'rubber':_other,'matte':_other,'fabric':_other,'puddle':_other,
@@ -822,7 +1105,7 @@ def material(name,color,kind='matte'):
     out.select=False
     t.nodes.active=g
     t.links.new(g.outputs[0],out.inputs[0])
-    if kind in ('busglass','clear','plate.glass'):
+    if kind in ('busglass','clear','sash.pane','plate.glass','shelter.glass'):
         m.surface_render_method='DITHERED'
     return m
 

@@ -38,6 +38,7 @@ screenshots/
 **/*Original*
 **/*-Original.*
 **/*portrait*
+!lecture_portrait.py
 *.heic
 *.heif
 *.dng
